@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from backend.routers import (
     patients, doctors, appointments, billing, auth, dashboard,
+    public_booking,
 )
 from backend.models import Base
 from backend.core.database import engine
@@ -348,5 +349,6 @@ app.include_router(doctors.router)
 app.include_router(appointments.router)
 app.include_router(billing.router)
 app.include_router(dashboard.router)
+app.include_router(public_booking.router)
 
 

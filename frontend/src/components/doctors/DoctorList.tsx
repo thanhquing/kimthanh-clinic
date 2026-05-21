@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Table from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -64,12 +63,12 @@ export default function DoctorList({ doctors: initialDoctors, onDoctorsChange }:
     }
   };
 
-  const handleDeleteDoctor = async (doctorId: number) => {
+  const handleDeleteDoctor = async (doctorId: string | number) => {
     if (!confirm(t('doctors.msgConfirmDelete'))) return;
     
     try {
       await doctorsAPI.delete(doctorId);
-      setDoctors(prev => prev.filter(d => d.id !== doctorId));
+      setDoctors(prev => prev.filter(d => d.id !== doctorId.toString()));
       toast.success(t('doctors.msgDeleteSuccess'));
       if (onDoctorsChange) onDoctorsChange();
     } catch (error: any) {
@@ -108,51 +107,65 @@ export default function DoctorList({ doctors: initialDoctors, onDoctorsChange }:
             </div>
           </div>
         ) : (
-          <Table headers={[t('doctors.name'), t('doctors.specialization'), t('patients.phone'), t('patients.email'), t('doctors.status'), t('patients.actions')]}>
-            {doctors.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="text-center py-8 text-emerald-400">
-                  {t('doctors.noDoctors')}
-                </td>
-              </tr>
-            ) : (
-              doctors.map((doctor) => (
-                <tr key={doctor.id}>
-                  <td>{`${doctor.first_name} ${doctor.last_name}`}</td>
-                  <td>{doctor.specialization}</td>
-                  <td>{doctor.phone}</td>
-                  <td>{doctor.email}</td>
-                  <td>
-                    <span className={`px-2 py-1 rounded-full text-xs ${
-                      doctor.is_active 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
-                    }`}>
-                      {doctor.is_active ? t('common.active') : t('common.inactive')}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openEditForm(doctor)}
-                      >
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => handleDeleteDoctor(doctor.id)}
-                      >
-                        {t('common.delete')}
-                      </Button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-200">
+                  <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.name')}</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.specialization')}</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-900">{t('patients.phone')}</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-900">{t('patients.email')}</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.status')}</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-900">{t('patients.actions')}</th>
                 </tr>
-              ))
-            )}
-          </Table>
+              </thead>
+              <tbody>
+                {doctors.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="text-center py-8 text-gray-500">
+                      {t('doctors.noDoctors')}
+                    </td>
+                  </tr>
+                ) : (
+                  doctors.map((doctor) => (
+                    <tr key={doctor.id} className="border-b border-gray-100 hover:bg-gray-50">
+                      <td className="py-4 px-4 font-medium text-gray-900">{`${doctor.first_name} ${doctor.last_name}`}</td>
+                      <td className="py-4 px-4 text-gray-600">{doctor.specialization}</td>
+                      <td className="py-4 px-4 text-gray-600">{doctor.phone}</td>
+                      <td className="py-4 px-4 text-gray-600">{doctor.email}</td>
+                      <td className="py-4 px-4">
+                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                          doctor.is_active 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-red-100 text-red-800'
+                        }`}>
+                          {doctor.is_active ? t('common.active') : t('common.inactive')}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditForm(doctor)}
+                          >
+                            {t('common.edit')}
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDeleteDoctor(doctor.id)}
+                          >
+                            {t('common.delete')}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
       </CardContent>
 

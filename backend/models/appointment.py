@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Index, Enum
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Index, Enum, Boolean
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from backend.core.database import Base
@@ -28,6 +28,14 @@ class Appointment(Base):
     created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    
+    # Booking fields - Các trường cho đặt lịch online
+    booking_channel = Column(String(20), default='WEB')       # WEB, PHONE, WALK_IN
+    is_paid = Column(Boolean, default=False)                    # Đã thanh toán phí khám chưa
+    queue_type = Column(String(20), default='NORMAL')           # PRIORITY, NORMAL
+    queue_number = Column(String(10))                           # VD: "KT-102"
+    check_in_time = Column(DateTime(timezone=True))             # Thời điểm check-in thực tế
+    symptoms = Column(Text)                                     # Triệu chứng ban đầu
     
     # Relationships
     patient = relationship("Patient", back_populates="appointments")

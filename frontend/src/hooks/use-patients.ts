@@ -60,7 +60,7 @@ export function usePatients() {
     }
   }, [])
 
-  const updatePatient = useCallback(async (id: number, patientData: Partial<Patient>) => {
+  const updatePatient = useCallback(async (id: number | string, patientData: Partial<Patient>) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -69,7 +69,7 @@ export function usePatients() {
       setState(prev => ({
         ...prev,
         patients: prev.patients.map(patient => 
-          patient.id === id ? updatedPatient : patient
+          String(patient.id) === String(id) ? updatedPatient : patient
         ),
         isLoading: false
       }))
@@ -85,7 +85,7 @@ export function usePatients() {
     }
   }, [])
 
-  const deletePatient = useCallback(async (id: number) => {
+  const deletePatient = useCallback(async (id: number | string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -93,7 +93,7 @@ export function usePatients() {
       
       setState(prev => ({
         ...prev,
-        patients: prev.patients.filter(patient => patient.id !== id),
+        patients: prev.patients.filter(patient => String(patient.id) !== String(id)),
         isLoading: false,
         totalCount: prev.totalCount - 1
       }))
@@ -107,7 +107,7 @@ export function usePatients() {
     }
   }, [])
 
-  const getPatientById = useCallback(async (id: number) => {
+  const getPatientById = useCallback(async (id: number | string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -131,8 +131,6 @@ export function usePatients() {
   }, [])
 
   // Load patients on mount
-  useEffect(() => {
-  // FIX: Only run when fetchPatients changes. fetchPatients is memoized with useCallback.
   useEffect(() => {
     fetchPatients()
   }, [fetchPatients])

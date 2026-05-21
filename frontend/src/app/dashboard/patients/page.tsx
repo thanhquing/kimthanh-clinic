@@ -282,7 +282,7 @@ export default function PatientsPage() {
                     </td>
                     <td className="py-4 px-6">
                       <div className="text-sm text-gray-900">
-                        {patient.age} • {patient.gender === 'Male' ? t('patients.male') : patient.gender === 'Female' ? t('patients.female') : patient.gender}
+                        {patient.age} • {patient.gender === 'male' ? t('patients.male') : patient.gender === 'female' ? t('patients.female') : patient.gender}
                       </div>
                     </td>
                     <td className="py-4 px-6">

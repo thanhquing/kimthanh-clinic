@@ -76,6 +76,21 @@ docker compose -f docker-compose.dev.yml up --build
 This starts PostgreSQL, Redis, backend, and frontend automatically.
 Code changes are **hot-reloaded** — edit files on your machine and both backend (uvicorn `--reload`) and frontend (Next.js dev server) will auto-update, no rebuild needed.
 
+### Database Migrations
+
+Whenever you pull new code with database changes, you need to run Alembic migrations to update your local database schema:
+
+**If using Docker:**
+```bash
+docker compose -f docker-compose.dev.yml exec backend alembic upgrade head
+```
+
+**If running locally (Option 1):**
+```bash
+# Ensure your venv is activated
+alembic upgrade head
+```
+
 ### Access
 
 | Service | URL |

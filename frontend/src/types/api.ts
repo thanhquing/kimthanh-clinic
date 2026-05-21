@@ -36,10 +36,33 @@ export interface Patient {
   address: string;
   emergencyContact: string;
   emergencyPhone: string;
-  allergies: string[];
+  allergies: string[] | string;
   medications: string[];
   insurance: string;
   insuranceNumber: string;
+  patient_id?: string;
+  first_name?: string;
+  last_name?: string;
+  date_of_birth?: string | Date;
+  blood_group?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+  emergency_contact_relationship?: string;
+  insurance_provider?: string;
+  insurance_number?: string;
+  medical_history?: string;
+}
+
+export interface MedicalRecord {
+  id: string | number;
+  patient_id: string | number;
+  doctor_id: string | number;
+  diagnosis: string;
+  prescription_notes?: string;
+  visit_date: string;
+  chief_complaint?: string;
+  treatment_plan?: string;
+  notes?: string;
 }
 
 export interface Doctor {
@@ -55,7 +78,29 @@ export interface Doctor {
   license: string;
   schedule: string;
   patients: number;
+  first_name?: string;
+  last_name?: string;
+  qualification?: string;
+  license_number?: string;
+  consultation_fee?: number;
+  is_active?: boolean;
+  address?: string;
 }
+
+export interface DoctorCreate {
+  first_name: string;
+  last_name: string;
+  specialization: string;
+  qualification: string;
+  license_number: string;
+  phone: string;
+  email: string;
+  consultation_fee: number;
+  address?: string;
+  is_active: boolean;
+}
+
+export type DoctorUpdate = Partial<DoctorCreate>;
 
 export interface Appointment {
   id: string;
@@ -69,6 +114,18 @@ export interface Appointment {
   status: 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
   notes: string;
   duration: number;
+  appointment_id?: string;
+  patient_id?: number | string;
+  doctor_id?: number | string;
+  scheduled_datetime?: string | Date;
+  duration_minutes?: number;
+  reason?: string;
+  booking_channel?: string;
+  is_paid?: boolean;
+  queue_type?: string;
+  queue_number?: string;
+  check_in_time?: string | Date;
+  symptoms?: string;
 }
 
 export interface Bill {
@@ -82,6 +139,16 @@ export interface Bill {
   description: string;
   insuranceCoverage: number;
   patientResponsibility: number;
+  patient_id?: number | string;
+  appointment_id?: number;
+  bill_date?: string | Date;
+  due_date?: string | Date;
+  subtotal?: number;
+  tax_amount?: number;
+  discount_amount?: number;
+  total_amount?: number;
+  notes?: string;
+  bill_items?: any[];
 }
 
 export interface Notification {
@@ -141,6 +208,26 @@ export interface PatientFormData {
   doctor: string;
 }
 
+export interface PatientCreate {
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | Date;
+  gender: 'male' | 'female' | 'other';
+  address: string;
+  phone: string;
+  blood_group?: string;
+  email?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+  emergency_contact_relationship?: string;
+  insurance_provider?: string;
+  insurance_number?: string;
+  allergies?: string;
+  medical_history?: string;
+}
+
+export type PatientUpdate = Partial<PatientCreate>;
+
 export interface DoctorFormData {
   name: string;
   email: string;
@@ -177,6 +264,16 @@ export interface BillCreate {
   amount: number;
   description: string;
   dueDate: Date;
+  patient_id?: number | string;
+  appointment_id?: number;
+  bill_date?: string;
+  due_date?: string;
+  subtotal?: number;
+  tax_amount?: number;
+  discount_amount?: number;
+  total_amount?: number;
+  notes?: string;
+  bill_items?: any[];
 }
 
 export interface InventoryItem {
@@ -190,6 +287,8 @@ export interface InventoryItem {
   status: 'in_stock' | 'low_stock' | 'out_of_stock';
   createdAt: Date;
   updatedAt: Date;
+  current_quantity?: number;
+  unit_price?: number;
 }
 
 // Filter Types
@@ -283,6 +382,11 @@ export interface AppointmentCreate {
   type: 'consultation' | 'examination' | 'surgery' | 'follow_up' | 'emergency';
   notes: string;
   duration: number;
+  patient_id?: number | string;
+  doctor_id?: number | string;
+  scheduled_datetime?: string;
+  duration_minutes?: number;
+  reason?: string;
 }
 
 export interface AppointmentUpdate {
@@ -297,6 +401,11 @@ export interface AppointmentUpdate {
   status?: 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
   notes?: string;
   duration?: number;
+  patient_id?: number | string;
+  doctor_id?: number | string;
+  scheduled_datetime?: string;
+  duration_minutes?: number;
+  reason?: string;
 }
 
 export interface BillUpdate {
@@ -310,4 +419,20 @@ export interface BillUpdate {
   description?: string;
   insuranceCoverage?: number;
   patientResponsibility?: number;
+  patient_id?: number | string;
+  appointment_id?: number;
+  bill_date?: string;
+  due_date?: string;
+  subtotal?: number;
+  tax_amount?: number;
+  discount_amount?: number;
+  total_amount?: number;
+  notes?: string;
+  bill_items?: any[];
+}
+
+export interface PatientSearchParams {
+  search?: string;
+  skip?: number;
+  limit?: number;
 } 

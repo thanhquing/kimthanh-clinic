@@ -49,7 +49,7 @@ export default function BillForm({ onBillAdded, onCancel, patients, bill }: Bill
     setLoading(true);
     
     try {
-      const billData: BillCreate | BillUpdate = {
+      const billData: any = {
         ...form,
         patient_id: form.patient_id,
         bill_date: new Date(form.bill_date).toISOString(),

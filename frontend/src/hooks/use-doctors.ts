@@ -60,7 +60,7 @@ export function useDoctors() {
     }
   }, [])
 
-  const updateDoctor = useCallback(async (id: number, doctorData: Partial<Doctor>) => {
+  const updateDoctor = useCallback(async (id: number | string, doctorData: Partial<Doctor>) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -69,7 +69,7 @@ export function useDoctors() {
       setState(prev => ({
         ...prev,
         doctors: prev.doctors.map(doctor => 
-          doctor.id === id ? updatedDoctor : doctor
+          String(doctor.id) === String(id) ? updatedDoctor : doctor
         ),
         isLoading: false
       }))
@@ -85,7 +85,7 @@ export function useDoctors() {
     }
   }, [])
 
-  const deleteDoctor = useCallback(async (id: number) => {
+  const deleteDoctor = useCallback(async (id: number | string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -93,7 +93,7 @@ export function useDoctors() {
       
       setState(prev => ({
         ...prev,
-        doctors: prev.doctors.filter(doctor => doctor.id !== id),
+        doctors: prev.doctors.filter(doctor => String(doctor.id) !== String(id)),
         isLoading: false,
         totalCount: prev.totalCount - 1
       }))
@@ -107,11 +107,11 @@ export function useDoctors() {
     }
   }, [])
 
-  const getDoctorById = useCallback(async (id: number) => {
+  const getDoctorById = useCallback(async (id: number | string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
-      const doctor = await doctorsAPI.getById(id)
+      const doctor = await doctorsAPI.getById(id as any)
       
       setState(prev => ({ ...prev, isLoading: false }))
       

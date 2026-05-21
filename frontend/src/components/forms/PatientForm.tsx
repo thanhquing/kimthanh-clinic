@@ -17,7 +17,7 @@ export default function PatientForm({ onPatientAdded, onCancel, patient }: Patie
   const [form, setForm] = useState({
     first_name: patient?.first_name || "",
     last_name: patient?.last_name || "",
-    date_of_birth: patient?.date_of_birth || "",
+    date_of_birth: (patient?.date_of_birth ? (typeof patient.date_of_birth === 'string' ? patient.date_of_birth.split('T')[0] : new Date(patient.date_of_birth).toISOString().split('T')[0]) : "") as string,
     gender: patient?.gender || "male" as "male" | "female" | "other",
     blood_group: patient?.blood_group || "",
     address: patient?.address || "",
@@ -28,7 +28,7 @@ export default function PatientForm({ onPatientAdded, onCancel, patient }: Patie
     emergency_contact_relationship: patient?.emergency_contact_relationship || "",
     insurance_provider: patient?.insurance_provider || "",
     insurance_number: patient?.insurance_number || "",
-    allergies: patient?.allergies || "",
+    allergies: (Array.isArray(patient?.allergies) ? patient.allergies.join(', ') : (patient?.allergies || "")) as string,
     medical_history: patient?.medical_history || ""
   });
 

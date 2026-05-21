@@ -129,7 +129,12 @@ const PatientList = React.memo(function PatientList() {
                     </span>
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3 h-3" />
-                      {t('patients.dobPrefix')} {patient.date_of_birth}
+                      {t('patients.dobPrefix')}{' '}
+                      {patient.date_of_birth
+                        ? typeof patient.date_of_birth === 'string'
+                          ? patient.date_of_birth.split('T')[0]
+                          : new Date(patient.date_of_birth).toLocaleDateString('vi-VN')
+                        : ''}
                     </span>
                   </div>
                 </div>

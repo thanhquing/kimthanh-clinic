@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next"
 import { Toaster } from "react-hot-toast"
 import { ThemeProvider } from "@/components/providers/theme-provider"
 import { LanguageProvider } from "@/hooks/use-language"
+import { QueryProvider } from "@/components/providers/query-provider"
 
 export const metadata: Metadata = {
   title: "Kimthanh Clinic - Healthcare Management System",
@@ -25,24 +26,26 @@ export default function RootLayout({
   return (
     <html lang="vi" className="h-full">
       <body className="h-full antialiased">
-        <ThemeProvider>
-          <LanguageProvider>
-          {children}
-          </LanguageProvider>
-          <Toaster 
-            position="top-right"
-            toastOptions={{
-              duration: 4000,
-              style: {
-                background: 'rgb(var(--card))',
-                color: 'rgb(var(--foreground))',
-                border: '1px solid rgb(var(--border))',
-                borderRadius: '12px',
-                boxShadow: 'var(--shadow-lg)',
-              },
-            }}
-          />
-        </ThemeProvider>
+        <QueryProvider>
+          <ThemeProvider>
+            <LanguageProvider>
+            {children}
+            </LanguageProvider>
+            <Toaster 
+              position="top-right"
+              toastOptions={{
+                duration: 4000,
+                style: {
+                  background: 'rgb(var(--card))',
+                  color: 'rgb(var(--foreground))',
+                  border: '1px solid rgb(var(--border))',
+                  borderRadius: '12px',
+                  boxShadow: 'var(--shadow-lg)',
+                },
+              }}
+            />
+          </ThemeProvider>
+        </QueryProvider>
       </body>
     </html>
   )

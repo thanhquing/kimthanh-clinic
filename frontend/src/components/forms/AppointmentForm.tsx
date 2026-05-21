@@ -41,7 +41,7 @@ export default function AppointmentForm({ onAppointmentAdded, onCancel, patients
     setLoading(true);
     
     try {
-      await onAppointmentAdded(form);
+      await onAppointmentAdded(form as any);
     } catch (error) {
       console.error('Form submission error:', error);
     } finally {
