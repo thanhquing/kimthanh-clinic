@@ -95,8 +95,12 @@ export function Sidebar() {
       <div className="h-20 flex items-center justify-between px-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
         {!collapsed && (
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
-              <span className="text-white font-bold text-lg">KT</span>
+            <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-md border border-gray-100/80">
+              <img
+                src="/kimthanh-logo.png"
+                alt="Kimthanh Clinic Logo"
+                className="w-full h-full object-contain rounded-lg"
+              />
             </div>
             <div className="flex-1 min-w-0">
               <h1 className="text-xl font-bold text-gray-900 truncate">Kimthanh Clinic</h1>

@@ -46,22 +46,26 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex">
       {/* Left Side - Content */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 relative overflow-hidden">
-        {/* Background Pattern */}
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-0 left-0 w-72 h-72 bg-white rounded-full -translate-x-1/2 -translate-y-1/2"></div>
-          <div className="absolute bottom-0 right-0 w-96 h-96 bg-white rounded-full translate-x-1/2 translate-y-1/2"></div>
-        </div>
+      <div 
+        className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-cover bg-center"
+        style={{ backgroundImage: "url('/medical-hero.png')" }}
+      >
+        {/* Modern dark teal/indigo gradient overlay to ensure visual premium feel and high readability */}
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-900/85 to-teal-950/90 backdrop-blur-[2px]"></div>
         
         {/* Content */}
-        <div className="relative z-10 flex flex-col justify-center px-12 py-12 text-white">
+        <div className="relative z-10 flex flex-col justify-center px-12 py-12 text-white w-full">
           {/* Logo */}
           <div className="mb-8">
-            <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center mb-4">
-              <span className="text-white font-bold text-2xl">KT</span>
+            <div className="w-16 h-16 bg-white p-2 rounded-2xl flex items-center justify-center mb-4 shadow-lg ring-4 ring-white/10">
+              <img
+                src="/kimthanh-logo.png"
+                alt="Kimthanh Clinic Logo"
+                className="w-full h-full object-contain rounded-xl"
+              />
             </div>
-            <h1 className="text-4xl font-bold mb-2">Kimthanh Clinic</h1>
-            <p className="text-blue-100 text-lg">{t('login.healthcareSystem')}</p>
+            <h1 className="text-4xl font-extrabold mb-2 tracking-tight text-white bg-gradient-to-r from-white via-white to-teal-100 bg-clip-text">Kimthanh Clinic</h1>
+            <p className="text-teal-200 font-medium text-lg">{t('login.healthcareSystem')}</p>
           </div>
 
           {/* Features */}
@@ -135,12 +139,16 @@ export default function LoginPage() {
         <div className="w-full max-w-md space-y-8">
           {/* Mobile Logo */}
           <div className="lg:hidden text-center space-y-3">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
-              <span className="text-white font-bold text-xl">KT</span>
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-white p-2 flex items-center justify-center shadow-md border border-gray-100">
+              <img
+                src="/kimthanh-logo.png"
+                alt="Kimthanh Clinic Logo"
+                className="w-full h-full object-contain rounded-xl"
+              />
             </div>
             <div className="space-y-1">
               <h1 className="text-2xl font-bold text-gray-900">Kimthanh Clinic</h1>
-              <p className="text-gray-600 text-sm">{t('login.healthcareSystem')}</p>
+              <p className="text-teal-600 font-semibold text-sm">{t('login.healthcareSystem')}</p>
             </div>
           </div>
 
