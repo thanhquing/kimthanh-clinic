@@ -187,37 +187,42 @@ require_receptionist = require_role(["admin", "receptionist"])
 require_staff = require_role(["admin", "doctor", "nurse", "receptionist", "staff"])
 
 
+def generate_entity_id(prefix: str) -> str:
+    """Generate a unique entity ID: PREFIX + YYYYMMDD + 6 random hex chars."""
+    return f"{prefix}{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+
+
 def generate_patient_id() -> str:
-    return f"P{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("P")
 
 
 def generate_doctor_id() -> str:
-    return f"D{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("D")
 
 
 def generate_appointment_id() -> str:
-    return f"A{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("A")
 
 
 def generate_bill_id() -> str:
-    return f"B{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("B")
 
 
 def generate_prescription_id() -> str:
-    return f"PR{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("PR")
 
 
 def generate_inventory_id() -> str:
-    return f"I{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("I")
 
 
 def generate_payment_id() -> str:
-    return f"PAY{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("PAY")
 
 
 def generate_transaction_id() -> str:
-    return f"T{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}"
+    return generate_entity_id("T")
 
 
 def generate_record_id() -> str:
-    return f"R{datetime.now().strftime('%Y%m%d')}{secrets.token_hex(3).upper()}" 
+    return generate_entity_id("R") 
