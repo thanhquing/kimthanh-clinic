@@ -163,7 +163,7 @@ None.
 
 ### TASK-003 — Unauthenticated Dashboard Dev Endpoint
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

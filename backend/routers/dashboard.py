@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from ..core.config import settings
 from ..core.database import get_db
 from ..core.security import get_current_active_user
 from ..models.user import User
@@ -49,35 +50,39 @@ async def get_stats(
         )
 
 
-@router.get("/stats/dev", response_model=DashboardStats)
-async def get_stats_dev() -> DashboardStats:
-    """
-    Get dashboard statistics without authentication for development.
-    """
-    try:
-        # Return static mock data for development
-        stats = DashboardStats(
-            totalPatients=120,
-            totalDoctors=15,
-            totalAppointments=50,
-            todayAppointments=7,
-            monthlyRevenue=12500.0,
-            activePatients=85,
-            pendingAppointments=5
-        )
-        
-        print("Dashboard stats requested (dev endpoint)")
-        return stats
-        
-    except Exception as e:
-        print(f"Error in dashboard stats (dev): {e}")
-        # Return fallback data if there's an error
-        return DashboardStats(
-            totalPatients=0,
-            totalDoctors=0,
-            totalAppointments=0,
-            todayAppointments=0,
-            monthlyRevenue=0.0,
-            activePatients=0,
-            pendingAppointments=0
-        ) 
+# Development-only endpoint — only registered when DEV_MODE and DEBUG are True.
+# In production this route does not exist (automatic 404).
+if settings.DEV_MODE and settings.DEBUG:
+
+    @router.get("/stats/dev", response_model=DashboardStats)
+    async def get_stats_dev() -> DashboardStats:
+        """
+        Get dashboard statistics without authentication for development.
+        """
+        try:
+            # Return static mock data for development
+            stats = DashboardStats(
+                totalPatients=120,
+                totalDoctors=15,
+                totalAppointments=50,
+                todayAppointments=7,
+                monthlyRevenue=12500.0,
+                activePatients=85,
+                pendingAppointments=5
+            )
+            
+            print("Dashboard stats requested (dev endpoint)")
+            return stats
+            
+        except Exception as e:
+            print(f"Error in dashboard stats (dev): {e}")
+            # Return fallback data if there's an error
+            return DashboardStats(
+                totalPatients=0,
+                totalDoctors=0,
+                totalAppointments=0,
+                todayAppointments=0,
+                monthlyRevenue=0.0,
+                activePatients=0,
+                pendingAppointments=0
+            )
