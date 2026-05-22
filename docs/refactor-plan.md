@@ -1628,7 +1628,7 @@ None.
 
 ### TASK-029 — Unused Imports and Dead Variables
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

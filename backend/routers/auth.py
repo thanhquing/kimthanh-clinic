@@ -1,9 +1,8 @@
 import logging
-import os
 from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Request
-from fastapi.security import OAuth2PasswordRequestForm, HTTPBearer
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from jose import JWTError, jwt
 
@@ -14,7 +13,6 @@ from backend import audit
 
 # Router
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-security_scheme = HTTPBearer()
 logger = logging.getLogger(__name__)
 
 # Account lockout settings
