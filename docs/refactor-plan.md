@@ -1276,7 +1276,7 @@ None.
 
 ### TASK-022 — Inconsistent Component Directory Casing
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
