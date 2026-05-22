@@ -1574,7 +1574,7 @@ None.
 
 ### TASK-028 — Clean Up Test/Dev Endpoints in main.py
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
