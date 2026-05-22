@@ -1040,7 +1040,7 @@ None.
 
 ### TASK-018 — Wildcard Schema Exports
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

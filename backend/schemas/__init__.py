@@ -1,7 +1,32 @@
-# Import all schemas from individual files
-from .patient import *
-from .doctor import *
-from .appointment import *
-from .billing import *
-from .auth import *
-from .common import * 
+from .patient import (
+    PatientBase, PatientCreate, PatientUpdate, Patient,
+    PatientDocumentBase, PatientDocumentCreate, PatientDocument,
+    EmergencyContactUpdate, GenderEnum,
+)
+from .doctor import DoctorBase, DoctorCreate, DoctorUpdate, Doctor
+from .appointment import (
+    AppointmentBase, AppointmentCreate, AppointmentUpdate, Appointment,
+    AppointmentStatusEnum, SmartAppointmentRequest,
+)
+from .billing import (
+    BillItemBase, BillItemCreate, BillItem,
+    BillBase, BillCreate, BillUpdate, Bill,
+    PaymentBase, PaymentCreate, Payment,
+    PaymentStatusEnum, InsuranceClaimRequest,
+    PaymentIntentRequest, PaymentProcessRequest,
+    AutomatedBillRequest, BillCalculationRequest,
+)
+from .auth import (
+    UserBase, UserCreate, UserUpdate, User,
+    Token, TokenData, LoginRequest, LoginResponse,
+    ChangePasswordRequest, AdminResetPasswordRequest,
+    UserSession, UserSecurityInfo,
+)
+from .common import PaginatedResponse, SuccessResponse, ErrorResponse
+from .dashboard import DashboardStats
+from .queue import QueuePatientBase, RoomDisplayResponse, CallNextRequest, NoShowRequest
+from .public_booking import (
+    PatientLookupRequest, PatientLookupResponse,
+    PublicDoctorResponse, TimeSlot, AvailableSlotsResponse,
+    PublicBookingCreate, PublicBookingResponse,
+) 
