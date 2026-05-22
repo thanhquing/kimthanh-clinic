@@ -205,9 +205,12 @@ export const bookingAPI = {
     axios.post(`${API_BASE_URL}/public/booking/create`, data).then((res) => res.data),
 }
 
-// Mock Records API for compatibility
+// Medical Records API
 export const recordsAPI = {
-  create: (data: RecordCreate) => Promise.resolve({ success: true, data }),
+  create: (data: RecordCreate) =>
+    apiClient.post('/medical-records/', data).then((res) => res.data),
+  getByPatientId: (patientId: string) =>
+    apiClient.get(`/medical-records/patient/${patientId}`).then((res) => res.data),
 }
 
 // Queue API

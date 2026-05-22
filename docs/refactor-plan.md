@@ -1686,7 +1686,7 @@ None.
 
 ### TASK-030 — Frontend Mock Records API
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

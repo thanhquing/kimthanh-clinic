@@ -16,6 +16,9 @@ from .billing import (
     PaymentIntentRequest, PaymentProcessRequest,
     AutomatedBillRequest, BillCalculationRequest,
 )
+from .medical_record import (
+    MedicalRecordBase, MedicalRecordCreate, MedicalRecord
+)
 from .auth import (
     UserBase, UserCreate, UserUpdate, User,
     Token, TokenData, LoginRequest, LoginResponse,
