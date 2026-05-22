@@ -1187,7 +1187,7 @@ None.
 
 ### TASK-020 — Legacy Files: backup.py and logger.py
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
