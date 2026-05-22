@@ -75,12 +75,15 @@ async def register_user(
     db.refresh(db_user)
     
     # Log user registration
-    audit.AuditLogger.log_action(
-        db, db_user.id, "USER_REGISTERED", "users",
-        record_id=db_user.id,
-        new_values={"username": user_data.username, "email": user_data.email},
-        request=request
-    )
+    try:
+        audit.AuditLogger.log_action(
+            db, db_user.id, "USER_REGISTERED", "users",
+            record_id=db_user.id,
+            new_values={"username": user_data.username, "email": user_data.email},
+            request=request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for users: {e}")
     
     return db_user
 
@@ -131,7 +134,10 @@ async def login(
             if db_user.failed_login_attempts >= FAILED_LOGIN_LIMIT:
                 db_user.locked_until = datetime.utcnow() + timedelta(minutes=LOCKOUT_DURATION_MINUTES)
             db.commit()
-        audit.AuditLogger.log_login(db, 0, False, request)
+        try:
+            audit.AuditLogger.log_login(db, 0, False, request)
+        except Exception as e:
+            logger.error(f"Audit logging failed for auth: {e}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -140,14 +146,20 @@ async def login(
 
     # Check account lockout
     if user.locked_until and user.locked_until > datetime.utcnow():
-        audit.AuditLogger.log_login(db, user.id, False, request)
+        try:
+            audit.AuditLogger.log_login(db, user.id, False, request)
+        except Exception as e:
+            logger.error(f"Audit logging failed for auth: {e}")
         raise HTTPException(
             status_code=status.HTTP_423_LOCKED,
             detail="Account is temporarily locked due to too many failed login attempts",
         )
 
     if not user.is_active:
-        audit.AuditLogger.log_login(db, user.id, False, request)
+        try:
+            audit.AuditLogger.log_login(db, user.id, False, request)
+        except Exception as e:
+            logger.error(f"Audit logging failed for auth: {e}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Inactive user",
@@ -167,7 +179,10 @@ async def login(
     )
 
     # Log successful login
-    audit.AuditLogger.log_login(db, user.id, True, request)
+    try:
+        audit.AuditLogger.log_login(db, user.id, True, request)
+    except Exception as e:
+        logger.error(f"Audit logging failed for auth: {e}")
 
     return {
         "access_token": access_token,
@@ -201,7 +216,7 @@ async def logout(
             audit.AuditLogger.log_logout(db, current_user.id, request)
     except Exception as e:
         # For development tokens, skip audit logging
-        print(f"Audit logging skipped for development token: {e}")
+        logger.error(f"Audit logging skipped for development token: {e}")
     
     return {"message": "Successfully logged out"}
 
@@ -255,11 +270,14 @@ async def create_user(
     db.refresh(db_user)
     
     # Log user creation
-    audit.AuditLogger.log_create(
-        db, current_user.id, "users", db_user.id,
-        {"username": user_data.username, "email": user_data.email, "role": user_data.role},
-        request
-    )
+    try:
+        audit.AuditLogger.log_create(
+            db, current_user.id, "users", db_user.id,
+            {"username": user_data.username, "email": user_data.email, "role": user_data.role},
+            request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for users: {e}")
     
     return db_user
 
@@ -326,10 +344,13 @@ async def update_user(
     db.refresh(user)
     
     # Log user update
-    audit.AuditLogger.log_update(
-        db, current_user.id, "users", user.id,
-        old_values, update_data, request
-    )
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "users", user.id,
+            old_values, update_data, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for users: {e}")
     
     return user
 
@@ -368,10 +389,13 @@ async def delete_user(
     db.commit()
     
     # Log user deletion
-    audit.AuditLogger.log_delete(
-        db, current_user.id, "users", user_id,
-        old_values, request
-    )
+    try:
+        audit.AuditLogger.log_delete(
+            db, current_user.id, "users", user_id,
+            old_values, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for users: {e}")
     
     return {"message": "User deleted successfully"}
 
@@ -398,10 +422,13 @@ async def reset_user_password(
     db.refresh(user)
 
     # Log password reset
-    audit.AuditLogger.log_update(
-        db, current_user.id, "users", user.id,
-        {"password": "***"}, {"password": "***"}, request,
-    )
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "users", user.id,
+            {"password": "***"}, {"password": "***"}, request,
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for users: {e}")
 
     return {"message": "Password reset successfully"}
 
@@ -427,10 +454,13 @@ async def change_own_password(
     db.refresh(current_user)
     
     # Log password change
-    audit.AuditLogger.log_update(
-        db, current_user.id, "users", current_user.id,
-        {"password": "***"}, {"password": "***"}, request
-    )
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "users", current_user.id,
+            {"password": "***"}, {"password": "***"}, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for users: {e}")
     
     return {"message": "Password changed successfully"}
 

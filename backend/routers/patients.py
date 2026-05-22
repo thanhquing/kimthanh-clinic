@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
@@ -11,6 +12,7 @@ from backend import audit
 from backend.core.security import generate_patient_id
 
 router = APIRouter(prefix="/patients", tags=["Patients"])
+logger = logging.getLogger(__name__)
 
 @router.post("/", response_model=schemas.Patient, status_code=201)
 async def create_patient(
@@ -49,7 +51,7 @@ async def create_patient(
             )
     except Exception as e:
         # Log error but don't fail the request
-        print(f"Audit logging failed: {e}")
+        logger.error(f"Audit logging failed for patients: {e}")
     
     return db_patient
 
@@ -181,11 +183,14 @@ async def update_patient(
     db.refresh(patient)
     
     # Log patient update
-    user_id = current_user.id if current_user else None
-    audit.AuditLogger.log_update(
-        db, user_id, "patients", patient.id,
-        old_values, update_data, request
-    )
+    try:
+        user_id = current_user.id if current_user else None
+        audit.AuditLogger.log_update(
+            db, user_id, "patients", patient.id,
+            old_values, update_data, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for patients: {e}")
     
     return patient
 
@@ -236,11 +241,14 @@ async def delete_patient(
     db.commit()
     
     # Log patient deletion
-    user_id = current_user.id if current_user else None
-    audit.AuditLogger.log_delete(
-        db, user_id, "patients", patient_id,
-        old_values, request
-    )
+    try:
+        user_id = current_user.id if current_user else None
+        audit.AuditLogger.log_delete(
+            db, user_id, "patients", patient_id,
+            old_values, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for patients: {e}")
     
     return {"message": "Patient deleted successfully"}
 

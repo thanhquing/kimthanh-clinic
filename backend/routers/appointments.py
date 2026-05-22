@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 from datetime import datetime, timedelta, date
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
@@ -11,6 +12,7 @@ from backend.core.security import generate_appointment_id
 from backend.models.appointment import AppointmentStatusEnum
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
+logger = logging.getLogger(__name__)
 
 @router.post("/", response_model=schemas.Appointment, status_code=201)
 async def create_appointment(
@@ -103,18 +105,21 @@ async def create_appointment(
     db.refresh(db_appointment)
     
     # Log appointment creation
-    user_id = current_user.id if current_user else None
-    audit.AuditLogger.log_create(
-        db, user_id, "appointments", db_appointment.id,
-        {
-            "appointment_id": appointment_id,
-            "patient_id": appointment_data.patient_id,
-            "doctor_id": appointment_data.doctor_id,
-            "scheduled_datetime": appointment_data.scheduled_datetime.isoformat(),
-            "duration_minutes": appointment_data.duration_minutes
-        },
-        request
-    )
+    try:
+        user_id = current_user.id if current_user else None
+        audit.AuditLogger.log_create(
+            db, user_id, "appointments", db_appointment.id,
+            {
+                "appointment_id": appointment_id,
+                "patient_id": appointment_data.patient_id,
+                "doctor_id": appointment_data.doctor_id,
+                "scheduled_datetime": appointment_data.scheduled_datetime.isoformat(),
+                "duration_minutes": appointment_data.duration_minutes
+            },
+            request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for appointments create: {e}")
     
     return db_appointment
 
@@ -252,10 +257,13 @@ async def update_appointment(
     db.refresh(appointment)
     
     # Log appointment update
-    audit.AuditLogger.log_update(
-        db, current_user.id, "appointments", appointment.id,
-        old_values, update_data, request
-    )
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "appointments", appointment.id,
+            old_values, update_data, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for appointments update: {e}")
     
     return appointment
 
@@ -302,10 +310,13 @@ async def delete_appointment(
     db.commit()
     
     # Log appointment deletion
-    audit.AuditLogger.log_delete(
-        db, current_user.id, "appointments", appointment_id,
-        old_values, request
-    )
+    try:
+        audit.AuditLogger.log_delete(
+            db, current_user.id, "appointments", appointment_id,
+            old_values, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for appointments delete: {e}")
     
     return {"message": "Appointment deleted successfully"}
 
@@ -336,10 +347,13 @@ async def update_appointment_status(
     db.refresh(appointment)
     
     # Log status change
-    audit.AuditLogger.log_update(
-        db, current_user.id, "appointments", appointment.id,
-        {"status": old_status.value}, {"status": new_status.value}, request
-    )
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "appointments", appointment.id,
+            {"status": old_status.value}, {"status": new_status.value}, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for appointments update status: {e}")
     
     return {"message": f"Appointment status updated to {new_status.value}"}
 

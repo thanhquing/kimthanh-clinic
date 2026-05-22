@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
@@ -11,6 +12,7 @@ from backend.core.security import generate_bill_id, generate_payment_id
 from backend.models.billing import PaymentStatusEnum
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
+logger = logging.getLogger(__name__)
 
 @router.post("/bills", response_model=schemas.Bill)
 async def create_bill(
@@ -81,16 +83,19 @@ async def create_bill(
     db.refresh(db_bill)
     
     # Log bill creation
-    audit.AuditLogger.log_create(
-        db, current_user.id, "bills", db_bill.id,
-        {
-            "bill_id": bill_id,
-            "patient_id": bill_data.patient_id,
-            "total_amount": bill_data.total_amount,
-            "items_count": len(bill_data.bill_items)
-        },
-        request
-    )
+    try:
+        audit.AuditLogger.log_create(
+            db, current_user.id, "bills", db_bill.id,
+            {
+                "bill_id": bill_id,
+                "patient_id": bill_data.patient_id,
+                "total_amount": bill_data.total_amount,
+                "items_count": len(bill_data.bill_items)
+            },
+            request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for bills create: {e}")
     
     return db_bill
 
@@ -191,10 +196,13 @@ async def update_bill(
     db.refresh(bill)
     
     # Log bill update
-    audit.AuditLogger.log_update(
-        db, current_user.id, "bills", bill.id,
-        old_values, update_data, request
-    )
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "bills", bill.id,
+            old_values, update_data, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for bills update: {e}")
     
     return bill
 
@@ -241,10 +249,13 @@ async def delete_bill(
     db.commit()
     
     # Log bill deletion
-    audit.AuditLogger.log_delete(
-        db, current_user.id, "bills", bill_id,
-        old_values, request
-    )
+    try:
+        audit.AuditLogger.log_delete(
+            db, current_user.id, "bills", bill_id,
+            old_values, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for bills delete: {e}")
     
     return {"message": "Bill deleted successfully"}
 
@@ -302,16 +313,19 @@ async def create_payment(
     db.refresh(db_payment)
     
     # Log payment creation
-    audit.AuditLogger.log_create(
-        db, current_user.id, "payments", db_payment.id,
-        {
-            "payment_id": payment_id,
-            "bill_id": bill_id,
-            "amount": payment_data.amount,
-            "payment_method": payment_data.payment_method
-        },
-        request
-    )
+    try:
+        audit.AuditLogger.log_create(
+            db, current_user.id, "payments", db_payment.id,
+            {
+                "payment_id": payment_id,
+                "bill_id": bill_id,
+                "amount": payment_data.amount,
+                "payment_method": payment_data.payment_method
+            },
+            request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for payments create: {e}")
     
     return db_payment
 
