@@ -1125,7 +1125,7 @@ None.
 
 ### TASK-019 — Rate Limiter Memory Leak Potential
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

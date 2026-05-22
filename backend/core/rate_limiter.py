@@ -24,10 +24,25 @@ class RateLimiter:
         cutoff = now - 60
         self._window[key] = [t for t in self._window[key] if t > cutoff]
 
+    def _global_cleanup(self, now: float) -> None:
+        """Remove all keys that have no entries or whose latest entry is older than 60 seconds."""
+        cutoff = now - 60
+        keys_to_remove = [
+            key for key, timestamps in self._window.items()
+            if not timestamps or timestamps[-1] < cutoff
+        ]
+        for key in keys_to_remove:
+            del self._window[key]
+
     def is_allowed(self, key: str) -> Tuple[bool, int]:
         """Return (allowed, remaining_requests)."""
         now = time.time()
         self._clean_window(key, now)
+
+        # Periodic global cleanup (if too many IPs tracked)
+        if len(self._window) > 1000:
+            self._global_cleanup(now)
+
         count = len(self._window[key])
 
         if count >= self.burst:
