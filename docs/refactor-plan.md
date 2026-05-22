@@ -785,7 +785,7 @@ None.
 
 ### TASK-014 — Duplicated CRUD Hook Pattern
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
