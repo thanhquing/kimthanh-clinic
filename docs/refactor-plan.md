@@ -1376,7 +1376,7 @@ None.
 
 ### TASK-024 — Expand Test Coverage for Auth Flows
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
