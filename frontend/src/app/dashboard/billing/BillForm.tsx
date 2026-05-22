@@ -1,51 +1,55 @@
 import { useState } from "react";
 import { billingAPI } from "@/lib/api";
 import { Card } from "@/components/ui/card";
-import { Patient, BillCreate } from '@/types/api';
+import { Patient, BillCreate, BillItemCreate } from '@/types/api';
 
 export default function BillForm({ onBillAdded, patients }: { onBillAdded?: () => void; patients: Patient[] }) {
   const [form, setForm] = useState({
-    patientId: "",
-    patientName: "",
-    amount: 0,
-    description: "",
-    dueDate: ""
+    patient_id: "",
+    subtotal: 0,
+    notes: "",
+    due_date: ""
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setForm({
       ...form,
-      [name]: name === 'amount' ? Number(value) : value,
+      [name]: name === 'subtotal' ? Number(value) : value,
     });
   };
 
   const handlePatientChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const patientId = e.target.value;
-    const patient = patients.find(p => p.id === patientId);
     setForm({
       ...form,
-      patientId,
-      patientName: patient ? patient.name : ""
+      patient_id: e.target.value,
     });
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const now = new Date().toISOString();
+    const billItem: BillItemCreate = {
+      item_name: 'Consultation',
+      quantity: 1,
+      unit_price: form.subtotal,
+      total_price: form.subtotal,
+    };
     const billData: BillCreate = {
-      patientId: form.patientId,
-      patientName: form.patientName,
-      amount: form.amount,
-      description: form.description,
-      dueDate: new Date(form.dueDate)
+      patient_id: form.patient_id,
+      bill_date: now,
+      due_date: new Date(form.due_date).toISOString(),
+      subtotal: form.subtotal,
+      total_amount: form.subtotal,
+      notes: form.notes || undefined,
+      bill_items: [billItem],
     };
     await billingAPI.create(billData);
     setForm({
-      patientId: "",
-      patientName: "",
-      amount: 0,
-      description: "",
-      dueDate: ""
+      patient_id: "",
+      subtotal: 0,
+      notes: "",
+      due_date: ""
     });
     if (onBillAdded) onBillAdded();
   };
@@ -56,24 +60,24 @@ export default function BillForm({ onBillAdded, patients }: { onBillAdded?: () =
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <label className="font-bold text-emerald-700 text-lg">Patient</label>
-          <select name="patientId" value={form.patientId} onChange={handlePatientChange} required>
+          <select name="patient_id" value={form.patient_id} onChange={handlePatientChange} required>
             <option value="">Select Patient</option>
             {patients.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>
             ))}
           </select>
         </div>
         <div className="flex flex-col gap-2">
           <label className="font-bold text-emerald-700 text-lg">Amount</label>
-          <input name="amount" type="number" value={form.amount} onChange={handleChange} required />
+          <input name="subtotal" type="number" value={form.subtotal} onChange={handleChange} required />
         </div>
         <div className="flex flex-col gap-2">
-          <label className="font-bold text-emerald-700 text-lg">Description</label>
-          <input name="description" value={form.description} onChange={handleChange} required />
+          <label className="font-bold text-emerald-700 text-lg">Notes</label>
+          <input name="notes" value={form.notes} onChange={handleChange} />
         </div>
         <div className="flex flex-col gap-2">
           <label className="font-bold text-emerald-700 text-lg">Due Date</label>
-          <input name="dueDate" type="date" value={form.dueDate} onChange={handleChange} required />
+          <input name="due_date" type="date" value={form.due_date} onChange={handleChange} required />
         </div>
         <button type="submit" className="mt-4 w-full flex items-center justify-center gap-2 text-lg">
           <span>➕</span> Add Bill
@@ -81,4 +85,4 @@ export default function BillForm({ onBillAdded, patients }: { onBillAdded?: () =
       </form>
     </Card>
   );
-} 
+}

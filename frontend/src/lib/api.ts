@@ -222,7 +222,7 @@ export const bookingAPI = {
   getDoctors: (specialization?: string) =>
     axios.get(`${API_BASE_URL}/public/doctors`, { params: { specialization } }).then((res) => res.data),
 
-  getAvailableSlots: (doctorId: number, date: string) =>
+  getAvailableSlots: (doctorId: string, date: string) =>
     axios.get(`${API_BASE_URL}/public/slots`, { params: { doctor_id: doctorId, date } }).then((res) => res.data),
 
   lookupPatient: (phone: string) =>

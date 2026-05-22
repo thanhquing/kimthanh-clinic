@@ -41,8 +41,9 @@ export default function AppointmentList({ appointments: initialAppointments, onA
       setAppointments(appointmentsData as Appointment[]);
       setPatients(patientsData);
       setDoctors(doctorsData);
-    } catch (error: any) {
-      toast.error(error.message || t('appointments.msgLoadFailed'));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : t('appointments.msgLoadFailed')
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -63,8 +64,9 @@ export default function AppointmentList({ appointments: initialAppointments, onA
         toast.success(t('appointments.msgAddSuccess'));
       }
       if (onAppointmentsChange) onAppointmentsChange();
-    } catch (error: any) {
-      toast.error(error.message || t('appointments.msgSaveFailed'));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : t('appointments.msgSaveFailed')
+      toast.error(message);
     }
   };
 
@@ -76,8 +78,9 @@ export default function AppointmentList({ appointments: initialAppointments, onA
       setAppointments(prev => prev.filter(a => a.id !== appointmentId));
       toast.success(t('appointments.msgDeleteSuccess'));
       if (onAppointmentsChange) onAppointmentsChange();
-    } catch (error: any) {
-      toast.error(error.message || t('appointments.msgDeleteFailed'));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : t('appointments.msgDeleteFailed')
+      toast.error(message);
     }
   };
 
@@ -91,13 +94,13 @@ export default function AppointmentList({ appointments: initialAppointments, onA
   };
 
   const getPatientName = (patientId: string) => {
-    const patient = patients.find(p => p.id === patientId);
-    return patient ? patient.name : `${t('appointments.patient')} ${patientId}`;
+    const patient = patients.find(p => String(p.id) === String(patientId));
+    return patient ? `${patient.first_name} ${patient.last_name}` : `${t('appointments.patient')} ${patientId}`;
   };
 
   const getDoctorName = (doctorId: string) => {
-    const doctor = doctors.find(d => d.id === doctorId);
-    return doctor ? doctor.name : `${t('appointments.doctor')} ${doctorId}`;
+    const doctor = doctors.find(d => String(d.id) === String(doctorId));
+    return doctor ? `${doctor.first_name} ${doctor.last_name}` : `${t('appointments.doctor')} ${doctorId}`;
   };
 
   const getStatusColor = (status: string) => {
@@ -160,29 +163,29 @@ export default function AppointmentList({ appointments: initialAppointments, onA
                     <tr key={appointment.id} className="border-b border-gray-100 hover:bg-gray-50">
                       <td className="py-4 px-4">
                         <div>
-                          <p className="font-medium text-gray-900">{getPatientName(appointment.patientId)}</p>
-                          <p className="text-sm text-gray-500">{appointment.patientId}</p>
+                          <p className="font-medium text-gray-900">{getPatientName(appointment.patient_id)}</p>
+                          <p className="text-sm text-gray-500">{appointment.patient_id}</p>
                         </div>
                       </td>
                       <td className="py-4 px-4">
                         <div>
-                          <p className="font-medium text-gray-900">{getDoctorName(appointment.doctorId)}</p>
-                          <p className="text-sm text-gray-500">{appointment.doctorId}</p>
+                          <p className="font-medium text-gray-900">{getDoctorName(appointment.doctor_id)}</p>
+                          <p className="text-sm text-gray-500">{appointment.doctor_id}</p>
                         </div>
                       </td>
                       <td className="py-4 px-4">
                         <div>
                           <p className="font-medium text-gray-900">
-                            {new Date(appointment.date).toLocaleDateString()}
+                            {new Date(appointment.scheduled_datetime).toLocaleDateString()}
                           </p>
-                          <p className="text-sm text-gray-500">{appointment.time}</p>
+                          <p className="text-sm text-gray-500">{new Date(appointment.scheduled_datetime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="text-sm text-gray-900">{appointment.duration} {t('appointments.min')}</span>
+                        <span className="text-sm text-gray-900">{appointment.duration_minutes} {t('appointments.min')}</span>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="text-sm text-gray-900">{appointment.type}</span>
+                        <span className="text-sm text-gray-900">{appointment.reason}</span>
                       </td>
                       <td className="py-4 px-4">
                         <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${

@@ -9,29 +9,28 @@ import { useLanguage } from '@/hooks/use-language';
 export default function RecordForm({ onRecordAdded, patients = [], doctors = [], currentUserId = 1 }: { onRecordAdded?: () => void; patients?: Patient[]; doctors?: Doctor[]; currentUserId?: number }) {
   const { t } = useLanguage();
   const [form, setForm] = useState({
-    patient_id: 0,
-    doctor_id: 0,
+    patient_id: "",
+    doctor_id: "",
     visit_date: "",
     chief_complaint: "",
     diagnosis: "",
     treatment_plan: "",
     prescription_notes: "",
-    notes: "",
-    created_by: currentUserId
+    notes: ""
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setForm({
       ...form,
-      [name]: (name === 'patient_id' || name === 'doctor_id' || name === 'created_by') ? Number(value) : value,
+      [name]: value,
     });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await recordsAPI.create(form);
-    setForm({ patient_id: 0, doctor_id: 0, visit_date: "", chief_complaint: "", diagnosis: "", treatment_plan: "", prescription_notes: "", notes: "", created_by: currentUserId });
+    setForm({ patient_id: "", doctor_id: "", visit_date: "", chief_complaint: "", diagnosis: "", treatment_plan: "", prescription_notes: "", notes: "" });
     if (onRecordAdded) onRecordAdded();
   };
 
@@ -46,7 +45,7 @@ export default function RecordForm({ onRecordAdded, patients = [], doctors = [],
             onChange={handleChange}
             required
           >
-            <option value={0}>{t('appointments.selectPatient')}</option>
+            <option value="">{t('appointments.selectPatient')}</option>
             {patients.map((p) => (
               <option key={p.id} value={p.id}>{`${p.first_name} ${p.last_name}`}</option>
             ))}
@@ -60,7 +59,7 @@ export default function RecordForm({ onRecordAdded, patients = [], doctors = [],
             onChange={handleChange}
             required
           >
-            <option value={0}>{t('appointments.selectDoctor')}</option>
+            <option value="">{t('appointments.selectDoctor')}</option>
             {doctors.map((d) => (
               <option key={d.id} value={d.id}>{`${d.first_name} ${d.last_name}`}</option>
             ))}

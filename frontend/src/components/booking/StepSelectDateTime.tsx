@@ -59,7 +59,7 @@ export default function StepSelectDateTime() {
   const dates = useMemo(() => generateNext14Days(), [])
 
   const { data: slotsData, isLoading: slotsLoading } = useAvailableSlots(
-    doctorId,
+    String(doctorId),
     selectedDate
   )
 

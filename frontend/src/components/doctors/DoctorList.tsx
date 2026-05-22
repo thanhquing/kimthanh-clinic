@@ -63,12 +63,12 @@ export default function DoctorList({ doctors: initialDoctors, onDoctorsChange }:
     }
   };
 
-  const handleDeleteDoctor = async (doctorId: string | number) => {
+  const handleDeleteDoctor = async (doctorId: string) => {
     if (!confirm(t('doctors.msgConfirmDelete'))) return;
     
     try {
       await doctorsAPI.delete(doctorId);
-      setDoctors(prev => prev.filter(d => d.id !== doctorId.toString()));
+      setDoctors(prev => prev.filter(d => d.id !== doctorId));
       toast.success(t('doctors.msgDeleteSuccess'));
       if (onDoctorsChange) onDoctorsChange();
     } catch (error: any) {

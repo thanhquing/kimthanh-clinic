@@ -16,41 +16,31 @@ export interface User {
   username: string;
   email: string;
   role: 'admin' | 'doctor' | 'nurse' | 'receptionist' | 'staff';
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  is_active: boolean;
+  created_at: string;
+  updated_at?: string;
 }
 
 export interface Patient {
   id: string;
-  name: string;
-  email: string;
-  phone: string;
-  age: number;
+  patient_id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string;
   gender: 'male' | 'female' | 'other';
-  bloodType: string;
-  lastVisit: Date;
-  status: 'active' | 'inactive' | 'pending';
-  doctor: string;
-  nextAppointment?: Date;
-  address: string;
-  emergencyContact: string;
-  emergencyPhone: string;
-  allergies: string[] | string;
-  medications: string[];
-  insurance: string;
-  insuranceNumber: string;
-  patient_id?: string;
-  first_name?: string;
-  last_name?: string;
-  date_of_birth?: string | Date;
   blood_group?: string;
+  address: string;
+  phone: string;
+  email?: string;
   emergency_contact_name?: string;
   emergency_contact_phone?: string;
   emergency_contact_relationship?: string;
   insurance_provider?: string;
   insurance_number?: string;
+  allergies?: string;
   medical_history?: string;
+  created_at: string;
+  updated_at?: string;
 }
 
 export interface MedicalRecord {
@@ -67,23 +57,19 @@ export interface MedicalRecord {
 
 export interface Doctor {
   id: string;
-  email: string;
-  phone: string;
+  doctor_id: string;
+  first_name: string;
+  last_name: string;
   specialization: string;
-  department: string;
-  status: 'active' | 'inactive' | 'on_leave';
-  experience: number;
-  education: string;
-  license: string;
-  schedule: string;
-  patients: number;
-  first_name?: string;
-  last_name?: string;
-  qualification?: string;
-  license_number?: string;
-  consultation_fee?: number;
-  is_active?: boolean;
+  qualification: string;
+  license_number: string;
+  phone: string;
+  email: string;
   address?: string;
+  consultation_fee: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at?: string;
 }
 
 export interface DoctorCreate {
@@ -102,27 +88,22 @@ export type DoctorUpdate = Partial<DoctorCreate>;
 
 export interface Appointment {
   id: string;
-  patientId: string;
-  patientName: string;
-  doctorId: string;
-  doctorName: string;
-  date: Date;
-  time: string;
-  type: 'consultation' | 'examination' | 'surgery' | 'follow_up' | 'emergency';
-  status: 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
-  notes: string;
-  duration: number;
-  appointment_id?: string;
-  patient_id?: string;
-  doctor_id?: string;
-  scheduled_datetime?: string | Date;
-  duration_minutes?: number;
-  reason?: string;
+  appointment_id: string;
+  patient_id: string;
+  doctor_id: string;
+  scheduled_datetime: string;
+  duration_minutes: number;
+  reason: string;
+  status: 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
+  notes?: string;
+  created_by?: string;
+  created_at: string;
+  updated_at?: string;
   booking_channel?: string;
   is_paid?: boolean;
   queue_type?: string;
   queue_number?: string;
-  check_in_time?: string | Date;
+  check_in_time?: string;
   symptoms?: string;
 }
 
@@ -202,28 +183,10 @@ export interface AnalyticsData {
   ageGroupDistribution: ChartData[];
 }
 
-// Form Types
-export interface PatientFormData {
-  name: string;
-  email: string;
-  phone: string;
-  age: number;
-  gender: 'male' | 'female' | 'other';
-  bloodType: string;
-  address: string;
-  emergencyContact: string;
-  emergencyPhone: string;
-  allergies: string[];
-  medications: string[];
-  insurance: string;
-  insuranceNumber: string;
-  doctor: string;
-}
-
 export interface PatientCreate {
   first_name: string;
   last_name: string;
-  date_of_birth: string | Date;
+  date_of_birth: string;
   gender: 'male' | 'female' | 'other';
   address: string;
   phone: string;
@@ -240,35 +203,6 @@ export interface PatientCreate {
 
 export type PatientUpdate = Partial<PatientCreate>;
 
-export interface DoctorFormData {
-  name: string;
-  email: string;
-  phone: string;
-  specialization: string;
-  department: string;
-  experience: number;
-  education: string;
-  license: string;
-  schedule: string;
-}
-
-export interface AppointmentFormData {
-  patientId: string;
-  doctorId: string;
-  date: Date;
-  time: string;
-  type: 'consultation' | 'examination' | 'surgery' | 'follow_up' | 'emergency';
-  notes: string;
-  duration: number;
-}
-
-export interface BillFormData {
-  patientId: string;
-  amount: number;
-  description: string;
-  insuranceCoverage: number;
-  dueDate: Date;
-}
 
 export interface BillCreate {
   patient_id: string;
@@ -397,39 +331,22 @@ export interface QueuePatient {
 }
 
 export interface AppointmentCreate {
-  patientId: string;
-  patientName: string;
-  doctorId: string;
-  doctorName: string;
-  date: Date;
-  time: string;
-  type: 'consultation' | 'examination' | 'surgery' | 'follow_up' | 'emergency';
-  notes: string;
-  duration: number;
-  patient_id?: string;
-  doctor_id?: string;
-  scheduled_datetime?: string;
+  patient_id: string;
+  doctor_id: string;
+  scheduled_datetime: string;
   duration_minutes?: number;
-  reason?: string;
+  reason: string;
+  notes?: string;
 }
 
 export interface AppointmentUpdate {
-  id: string;
-  patientId?: string;
-  patientName?: string;
-  doctorId?: string;
-  doctorName?: string;
-  date?: Date;
-  time?: string;
-  type?: 'consultation' | 'examination' | 'surgery' | 'follow_up' | 'emergency';
-  status?: 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
-  notes?: string;
-  duration?: number;
   patient_id?: string;
   doctor_id?: string;
   scheduled_datetime?: string;
   duration_minutes?: number;
   reason?: string;
+  status?: 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
+  notes?: string;
 }
 
 export interface BillUpdate {

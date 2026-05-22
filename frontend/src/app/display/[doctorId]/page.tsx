@@ -158,7 +158,7 @@ export default function RoomDisplayPage() {
             <div className="flex-1 overflow-hidden flex flex-col">
               <AnimatePresence>
                 {waiting_patients.length > 0 ? (
-                  waiting_patients.slice(0, 8).map((patient, index) => (
+                  waiting_patients.slice(0, 8).map((patient: any, index: number) => (
                     <motion.div
                       key={patient.appointment_id}
                       initial={{ opacity: 0, x: 20 }}

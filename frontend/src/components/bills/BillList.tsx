@@ -38,8 +38,9 @@ export default function BillList({ bills: initialBills, onBillsChange }: BillLis
       ]);
       setBills(billsData as Bill[]);
       setPatients(patientsData);
-    } catch (error: any) {
-      toast.error(error.message || t('billing.msgLoadFailed'));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : t('billing.msgLoadFailed')
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -60,8 +61,9 @@ export default function BillList({ bills: initialBills, onBillsChange }: BillLis
         toast.success(t('billing.msgAddSuccess'));
       }
       if (onBillsChange) onBillsChange();
-    } catch (error: any) {
-      toast.error(error.message || t('billing.msgSaveFailed'));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : t('billing.msgSaveFailed')
+      toast.error(message);
     }
   };
 
@@ -73,8 +75,9 @@ export default function BillList({ bills: initialBills, onBillsChange }: BillLis
       setBills(prev => prev.filter(b => b.id !== billId));
       toast.success(t('billing.msgDeleteSuccess'));
       if (onBillsChange) onBillsChange();
-    } catch (error: any) {
-      toast.error(error.message || t('billing.msgDeleteFailed'));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : t('billing.msgDeleteFailed')
+      toast.error(message);
     }
   };
 
@@ -88,8 +91,8 @@ export default function BillList({ bills: initialBills, onBillsChange }: BillLis
   };
 
   const getPatientName = (patientId: string) => {
-    const patient = patients.find(p => p.id === patientId);
-    return patient ? patient.name : `${t('billing.patient')} ${patientId}`;
+    const patient = patients.find(p => String(p.id) === String(patientId));
+    return patient ? `${patient.first_name} ${patient.last_name}` : `${t('billing.patient')} ${patientId}`;
   };
 
   const getStatusColor = (status: string) => {
@@ -156,30 +159,30 @@ export default function BillList({ bills: initialBills, onBillsChange }: BillLis
                     <tr key={bill.id} className="border-b border-gray-100 hover:bg-gray-50">
                       <td className="py-4 px-4">
                         <div>
-                          <p className="font-medium text-gray-900">{getPatientName(bill.patientId)}</p>
-                          <p className="text-sm text-gray-500">{bill.patientId}</p>
+                          <p className="font-medium text-gray-900">{getPatientName(bill.patient_id)}</p>
+                          <p className="text-sm text-gray-500">{bill.bill_id}</p>
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="font-medium text-gray-900">${bill.amount.toFixed(2)}</span>
+                        <span className="font-medium text-gray-900">${bill.total_amount.toFixed(2)}</span>
                       </td>
                       <td className="py-4 px-4">
                         <span className="text-sm text-gray-900">
-                          {new Date(bill.date).toLocaleDateString()}
+                          {new Date(bill.bill_date).toLocaleDateString()}
                         </span>
                       </td>
                       <td className="py-4 px-4">
                         <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                          bill.status === 'paid' ? 'bg-green-100 text-green-800' :
-                          bill.status === 'cancelled' ? 'bg-red-100 text-red-800' :
-                          bill.status === 'overdue' ? 'bg-orange-100 text-orange-800' :
+                          bill.payment_status === 'paid' ? 'bg-green-100 text-green-800' :
+                          bill.payment_status === 'cancelled' ? 'bg-red-100 text-red-800' :
+                          bill.payment_status === 'partial' ? 'bg-orange-100 text-orange-800' :
                           'bg-yellow-100 text-yellow-800'
                         }`}>
-                          {t(`billing.${bill.status}`)}
+                          {bill.payment_status}
                         </span>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="text-sm text-gray-900">{bill.description}</span>
+                        <span className="text-sm text-gray-900">{bill.notes || '—'}</span>
                       </td>
                       <td className="py-4 px-4">
                         <div className="flex items-center space-x-2">

@@ -10,7 +10,7 @@ import { format } from 'date-fns'
 
 export default function ConsultationPage() {
   const queryClient = useQueryClient()
-  const doctorId = 1 // Hardcoded for demo, normally from auth context
+  const doctorId = '1' // Hardcoded for demo, normally from auth context
   useQueueWebSocket(doctorId)
   
   const [isQRModalOpen, setIsQRModalOpen] = useState(false)

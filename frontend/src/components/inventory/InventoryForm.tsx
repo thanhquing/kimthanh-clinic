@@ -11,9 +11,9 @@ export default function InventoryForm({ onItemAdded }: { onItemAdded?: () => voi
     description: "",
     category: "",
     unit: "",
-    current_quantity: 0,
+    quantity: 0,
     minimum_quantity: 0,
-    unit_price: 0,
+    price: 0,
     supplier: "",
     location: "",
     is_active: true
@@ -35,9 +35,9 @@ export default function InventoryForm({ onItemAdded }: { onItemAdded?: () => voi
       description: "",
       category: "",
       unit: "",
-      current_quantity: 0,
+      quantity: 0,
       minimum_quantity: 0,
-      unit_price: 0,
+      price: 0,
       supplier: "",
       location: "",
       is_active: true
@@ -94,10 +94,10 @@ export default function InventoryForm({ onItemAdded }: { onItemAdded?: () => voi
         <div className="flex flex-col gap-2">
           <label className="font-bold text-emerald-700 text-lg">{t('inventory.currentQty')}</label>
           <input
-            name="current_quantity"
+            name="quantity"
             type="number"
             placeholder="e.g. 100"
-            value={form.current_quantity}
+            value={form.quantity}
             onChange={handleChange}
             required
           />
@@ -116,11 +116,11 @@ export default function InventoryForm({ onItemAdded }: { onItemAdded?: () => voi
         <div className="flex flex-col gap-2">
           <label className="font-bold text-emerald-700 text-lg">{t('inventory.unitPrice')}</label>
           <input
-            name="unit_price"
+            name="price"
             type="number"
             step="0.01"
             placeholder="e.g. 49.99"
-            value={form.unit_price}
+            value={form.price}
             onChange={handleChange}
             required
           />

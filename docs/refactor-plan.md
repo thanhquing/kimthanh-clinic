@@ -614,7 +614,7 @@ None.
 
 ### TASK-011 — Frontend Type Interfaces Have Dual Naming
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

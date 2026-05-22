@@ -58,16 +58,16 @@ export default function PatientsPage() {
     let filtered = patients;
 
     if (searchTerm) {
-      filtered = filtered.filter(patient =>
-        patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        patient.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        patient.phone.includes(searchTerm)
-      );
+      filtered = filtered.filter(patient => {
+        const fullName = `${patient.first_name} ${patient.last_name}`.toLowerCase()
+        return fullName.includes(searchTerm.toLowerCase()) ||
+          (patient.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          patient.phone.includes(searchTerm)
+      });
     }
 
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(patient => patient.status === statusFilter);
-    }
+    // Status filter not applicable — BE Patient has no status field
+    // Kept for future use if status is added
 
     setFilteredPatients(filtered);
   }, [patients, searchTerm, statusFilter]);
@@ -87,7 +87,7 @@ export default function PatientsPage() {
     },
     {
       title: t('patients.activePatients'),
-      value: patients.filter(p => p.status === 'active').length,
+      value: patients.length,
       change: '+8%',
       changeType: 'positive' as const,
       icon: (
@@ -111,7 +111,11 @@ export default function PatientsPage() {
     },
     {
       title: t('patients.avgAge'),
-      value: patients.length > 0 ? Math.round(patients.reduce((sum, p) => sum + p.age, 0) / patients.length) : 0,
+      value: patients.length > 0 ? Math.round(patients.reduce((sum, p) => {
+        const dob = new Date(p.date_of_birth)
+        const age = Math.floor((Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000))
+        return sum + age
+      }, 0) / patients.length) : 0,
       change: '+2%',
       changeType: 'neutral' as const,
       icon: (
@@ -132,12 +136,17 @@ export default function PatientsPage() {
     }
   };
 
-  const formatDate = (date: Date) => {
+  const formatDate = (date: string | Date | undefined) => {
+    if (!date) return '—'
     return new Intl.DateTimeFormat('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
-    }).format(date);
+    }).format(new Date(date));
+  };
+
+  const getAge = (dob: string) => {
+    return Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
   };
 
   if (isLoading) {
@@ -255,9 +264,7 @@ export default function PatientsPage() {
                   <th className="text-left py-4 px-6 font-semibold text-gray-900">{t('patients.contact')}</th>
                   <th className="text-left py-4 px-6 font-semibold text-gray-900">{t('patients.ageGender')}</th>
                   <th className="text-left py-4 px-6 font-semibold text-gray-900">{t('patients.bloodType')}</th>
-                  <th className="text-left py-4 px-6 font-semibold text-gray-900">{t('patients.status')}</th>
                   <th className="text-left py-4 px-6 font-semibold text-gray-900">{t('patients.lastVisit')}</th>
-                  <th className="text-left py-4 px-6 font-semibold text-gray-900">{t('patients.nextAppointment')}</th>
                   <th className="text-left py-4 px-6 font-semibold text-gray-900">{t('patients.actions')}</th>
                 </tr>
               </thead>
@@ -270,39 +277,28 @@ export default function PatientsPage() {
                   >
                     <td className="py-4 px-6">
                       <div>
-                        <div className="font-semibold text-gray-900">{patient.name}</div>
-                        <div className="text-sm text-gray-500">{patient.doctor}</div>
+                        <div className="font-semibold text-gray-900">{patient.first_name} {patient.last_name}</div>
+                        <div className="text-sm text-gray-500">{patient.patient_id}</div>
                       </div>
                     </td>
                     <td className="py-4 px-6">
                       <div>
-                        <div className="text-sm text-gray-900">{patient.email}</div>
+                        <div className="text-sm text-gray-900">{patient.email || '—'}</div>
                         <div className="text-sm text-gray-500">{patient.phone}</div>
                       </div>
                     </td>
                     <td className="py-4 px-6">
                       <div className="text-sm text-gray-900">
-                        {patient.age} • {patient.gender === 'male' ? t('patients.male') : patient.gender === 'female' ? t('patients.female') : patient.gender}
+                        {getAge(patient.date_of_birth)} • {patient.gender === 'male' ? t('patients.male') : patient.gender === 'female' ? t('patients.female') : patient.gender}
                       </div>
                     </td>
                     <td className="py-4 px-6">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                        {patient.bloodType}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6">
-                      <span className={cn(
-                        "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium",
-                        getStatusColor(patient.status)
-                      )}>
-                        {patient.status}
+                        {patient.blood_group || '—'}
                       </span>
                     </td>
                     <td className="py-4 px-6 text-sm text-gray-900">
-                      {formatDate(patient.lastVisit)}
-                    </td>
-                    <td className="py-4 px-6 text-sm text-gray-900">
-                      {patient.nextAppointment ? formatDate(patient.nextAppointment) : t('patients.none')}
+                      {formatDate(patient.created_at)}
                     </td>
                     <td className="py-4 px-6">
                       <div className="flex space-x-2">

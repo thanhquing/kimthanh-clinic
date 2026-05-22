@@ -23,7 +23,7 @@ export function usePublicDoctors(specialization?: string) {
   })
 }
 
-export function useAvailableSlots(doctorId: number, date: string) {
+export function useAvailableSlots(doctorId: string, date: string) {
   return useQuery({
     queryKey: ['public', 'slots', doctorId, date],
     queryFn: () => bookingAPI.getAvailableSlots(doctorId, date),

@@ -21,7 +21,7 @@ import { doctorsAPI } from '@/lib/api'
 import DoctorForm from '@/components/forms/DoctorForm'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatDate } from '@/lib/utils'
-import type { Doctor } from '@/types/api'
+import type { Doctor, DoctorCreate } from '@/types/api'
 import toast from 'react-hot-toast'
 import { useLanguage } from '@/hooks/use-language'
 
@@ -53,7 +53,7 @@ export default function DoctorsPage() {
   const openAddForm = () => setShowAddForm(true)
   const openEditForm = (doctor: Doctor) => { setEditingDoctor(doctor); setShowEditForm(true) }
 
-  const handleCreateOrUpdate = async (data: any) => {
+  const handleCreateOrUpdate = async (data: DoctorCreate | Partial<DoctorCreate>) => {
     try {
       if (editingDoctor) {
         const updated = await doctorsAPI.update(editingDoctor.id, data)
@@ -61,7 +61,7 @@ export default function DoctorsPage() {
         setShowEditForm(false)
         setEditingDoctor(null)
       } else {
-        const created = await doctorsAPI.create(data)
+        const created = await doctorsAPI.create(data as DoctorCreate)
         setDoctors(prev => [created, ...prev])
         setShowAddForm(false)
       }
@@ -187,14 +187,14 @@ export default function DoctorsPage() {
                       </td>
                       <td className="py-4 px-4">
                         <p className="text-gray-900">{doctor.specialization}</p>
-                        <p className="text-sm text-gray-500">{doctor.education}</p>
+                        <p className="text-sm text-gray-500">{doctor.qualification}</p>
                       </td>
                       <td className="py-4 px-4">
                         <p className="text-gray-900">{doctor.phone}</p>
                       </td>
                       <td className="py-4 px-4">
-                        <Badge className={getStatusColor(doctor.status)}>
-                          {doctor.status}
+                        <Badge className={doctor.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
+                          {doctor.is_active ? 'active' : 'inactive'}
                         </Badge>
                       </td>
                       <td className="py-4 px-4">

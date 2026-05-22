@@ -63,7 +63,7 @@ export default function StepSelectService() {
   const handleSelectSpec = (specName: string) => {
     setValue('specialization', specName, { shouldValidate: true })
     // Reset doctor selection when changing specialization
-    setValue('doctorId', 0)
+    setValue('doctorId', '')
     setValue('doctorName', '')
     setValue('consultationFee', 0)
   }
@@ -76,7 +76,7 @@ export default function StepSelectService() {
   }
 
   const handleSelectAnyDoctor = () => {
-    setValue('doctorId', -1, { shouldValidate: true })
+    setValue('doctorId', '-1', { shouldValidate: true })
     setValue('doctorName', 'Bác sĩ bất kỳ (nhanh nhất)')
     setValue('consultationFee', 0)
   }
@@ -202,14 +202,14 @@ export default function StepSelectService() {
                 className="w-full flex items-center gap-3 p-4 rounded-xl transition-all duration-200"
                 style={{
                   backgroundColor:
-                    selectedDoctorId === -1
+                    selectedDoctorId === '-1'
                       ? 'rgb(var(--primary) / 0.05)'
                       : 'rgb(var(--card))',
                   border:
-                    selectedDoctorId === -1
+                    selectedDoctorId === '-1'
                       ? '2px solid rgb(var(--primary))'
                       : '1px solid rgb(var(--border))',
-                  boxShadow: selectedDoctorId === -1 ? '0 0 0 3px rgb(var(--primary) / 0.1)' : 'var(--shadow-sm)',
+                  boxShadow: selectedDoctorId === '-1' ? '0 0 0 3px rgb(var(--primary) / 0.1)' : 'var(--shadow-sm)',
                 }}
                 whileTap={{ scale: 0.98 }}
               >
@@ -236,7 +236,7 @@ export default function StepSelectService() {
                     Hệ thống tự chọn bác sĩ có lịch sớm nhất
                   </p>
                 </div>
-                {selectedDoctorId === -1 && (
+                {selectedDoctorId === '-1' && (
                   <div
                     className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
                     style={{
