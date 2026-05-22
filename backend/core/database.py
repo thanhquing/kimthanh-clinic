@@ -1,17 +1,18 @@
-import os
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import QueuePool
 import logging
 
+from backend.core.config import settings
+
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Get database configuration from environment variables
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./hospital.db")
-DEV_MODE = os.getenv("DEV_MODE", "true").lower() == "true"  # Default to True for development
-TESTING = os.getenv("TESTING", "false").lower() == "true"
+# Use the settings singleton for all configuration — single source of truth.
+DATABASE_URL = settings.DATABASE_URL
+DEV_MODE = settings.DEV_MODE
+TESTING = settings.test_mode
 
 # Configure engine based on database type
 engine_config = {
@@ -21,9 +22,9 @@ engine_config = {
 if DATABASE_URL.startswith("postgresql"):
     # PostgreSQL specific configuration
     engine_config.update({
-        "pool_size": int(os.getenv("DB_POOL_SIZE", "20")),
-        "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "10")),
-        "pool_timeout": int(os.getenv("DB_POOL_TIMEOUT", "30")),
+        "pool_size": settings.DB_POOL_SIZE,
+        "max_overflow": settings.DB_MAX_OVERFLOW,
+        "pool_timeout": settings.DB_POOL_TIMEOUT,
         "pool_pre_ping": True,  # Enable connection health checks
         "pool_recycle": 3600,   # Recycle connections after 1 hour
         "poolclass": QueuePool,

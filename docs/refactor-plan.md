@@ -274,7 +274,7 @@ None.
 
 ### TASK-005 — Database Config Bypasses Settings Singleton
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
