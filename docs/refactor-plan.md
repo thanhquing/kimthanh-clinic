@@ -1325,7 +1325,7 @@ None.
 
 ### TASK-023 — Centralize Backend `os.getenv` Calls
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
