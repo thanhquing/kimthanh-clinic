@@ -40,7 +40,7 @@
 
 ### TASK-001 — Hardcode Dev Credentials Security Risk
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

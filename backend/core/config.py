@@ -9,8 +9,8 @@ class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Kimthanh Clinic"
     APP_VERSION: str = "1.0.0"
-    DEBUG: bool = True  # Enable debug mode for development
-    DEV_MODE: bool = True  # Enable development mode by default
+    DEBUG: bool = False  # Must be explicitly enabled via .env or env var
+    DEV_MODE: bool = False  # Must be explicitly enabled via .env or env var
     # Flag used in various places for bypass/relaxed behavior in development/tests
     test_mode: bool = False
     

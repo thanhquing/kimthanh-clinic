@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime, timedelta
 from typing import List, Optional
@@ -15,17 +16,23 @@ from backend import audit
 # Router
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 security_scheme = HTTPBearer()
+logger = logging.getLogger(__name__)
 
 # Account lockout settings
 FAILED_LOGIN_LIMIT = 5
 LOCKOUT_DURATION_MINUTES = 15
 
-# Development-only role credentials (disabled in production)
+# Development-only role credentials — ONLY active when BOTH DEV_MODE and DEBUG are True.
+# With default config (both False), these credentials are completely disabled.
+# This prevents accidental use in production deployments.
 _dev_credentials = {
     "admin": "admin123",
     "doctor": "doctor123",
     "staff": "staff123",
 }
+
+if settings.DEV_MODE and settings.DEBUG:
+    logger.warning("⚠️ DEV CREDENTIALS ARE ACTIVE — DO NOT USE IN PRODUCTION")
 
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -105,7 +112,8 @@ async def login(
     """Authenticate user and return access token."""
 
     # Development-only: check against role credentials (disabled in production)
-    if settings.DEV_MODE:
+    # Requires BOTH DEV_MODE and DEBUG to be True
+    if settings.DEV_MODE and settings.DEBUG:
         if form_data.username in _dev_credentials and _dev_credentials[form_data.username] == form_data.password:
             token_data = {
                 "sub": form_data.username,
