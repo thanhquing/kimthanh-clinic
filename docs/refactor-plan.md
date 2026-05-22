@@ -976,7 +976,7 @@ None.
 
 ### TASK-017 — Queue Router Structure Inconsistency
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

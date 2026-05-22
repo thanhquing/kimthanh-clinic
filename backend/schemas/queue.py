@@ -22,3 +22,9 @@ class RoomDisplayResponse(BaseModel):
     doctor_name: str
     current_patient: Optional[QueuePatientBase] = None
     waiting_patients: List[QueuePatientBase] = []
+
+class CallNextRequest(BaseModel):
+    doctor_id: int
+
+class NoShowRequest(BaseModel):
+    appointment_id: str
