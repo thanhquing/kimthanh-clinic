@@ -105,7 +105,7 @@ None.
 
 ### TASK-002 — Secret Keys Have Unsafe Defaults
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

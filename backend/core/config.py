@@ -1,8 +1,19 @@
+import logging
 from datetime import datetime
 from typing import Optional, List
 from pydantic_settings import BaseSettings
 from pydantic import validator, AnyHttpUrl
 import secrets
+
+logger = logging.getLogger(__name__)
+
+# Patterns that indicate a dev/placeholder secret key.
+_DEV_KEY_MARKERS = ("dev-", "change-in-production", "local-dev", "placeholder")
+
+
+def _is_dev_key(key: str) -> bool:
+    """Return True if the key looks like a development placeholder."""
+    return any(marker in key.lower() for marker in _DEV_KEY_MARKERS)
 
 
 class Settings(BaseSettings):
@@ -112,3 +123,19 @@ settings = Settings(
     _env_file=".env",
     _env_file_encoding="utf-8"
 )
+
+# Post-initialization: check for dev-default secret keys.
+# In DEBUG mode, warn but allow startup. In production (DEBUG=False), raise to prevent startup.
+for _key_name in ("TOKEN_SECRET_KEY", "REFRESH_TOKEN_SECRET_KEY"):
+    _key_value = getattr(settings, _key_name)
+    if _is_dev_key(_key_value):
+        if settings.DEBUG:
+            logger.warning(
+                "⚠️ %s is using a dev-default key — DO NOT USE IN PRODUCTION",
+                _key_name,
+            )
+        else:
+            raise ValueError(
+                f"{_key_name} contains a dev-default value. "
+                "Set a strong, unique secret key for production."
+            )

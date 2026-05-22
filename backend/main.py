@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,8 +9,10 @@ from backend.routers import (
 )
 from backend.models import Base
 from backend.core.database import engine
-from backend.core.config import settings
+from backend.core.config import settings, _is_dev_key
 from backend.core.rate_limiter import RateLimitMiddleware
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -21,6 +24,24 @@ async def lifespan(app: FastAPI):
     print("🏥 Kimthanh Clinic starting up...")
     print(f"Version: {settings.APP_VERSION}")
     print(f"Database: {settings.DATABASE_URL}")
+
+    # Defense-in-depth: warn at startup if secret keys look like dev defaults.
+    # The validator in config.py should already block this in non-debug mode,
+    # but this catch covers edge cases (e.g. keys set via env vars after init).
+    for key_name in ("TOKEN_SECRET_KEY", "REFRESH_TOKEN_SECRET_KEY"):
+        key_value = getattr(settings, key_name)
+        if _is_dev_key(key_value):
+            if not settings.DEBUG:
+                logger.critical(
+                    "🚨 %s is using a dev-default value in non-debug mode! "
+                    "Set a strong, unique secret key for production.",
+                    key_name,
+                )
+            else:
+                logger.warning(
+                    "⚠️ %s is using a dev-default key — acceptable in debug mode only",
+                    key_name,
+                )
 
     # Create database tables
     Base.metadata.create_all(bind=engine)
