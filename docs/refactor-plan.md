@@ -436,7 +436,7 @@ None.
 
 ### TASK-008 — Duplicate Rate Limiter Implementation
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
