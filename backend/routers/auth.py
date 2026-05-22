@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm, HTTPBearer
 from sqlalchemy.orm import Session
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from backend import models, schemas
 from backend.core import database, security
@@ -34,23 +33,7 @@ _dev_credentials = {
 if settings.DEV_MODE and settings.DEBUG:
     logger.warning("⚠️ DEV CREDENTIALS ARE ACTIVE — DO NOT USE IN PRODUCTION")
 
-# Password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-
-# Utility functions
-def get_password_hash(password: str) -> str:
-    """Hash a password for secure storage."""
-    return pwd_context.hash(password)
-
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a plain password against its hash."""
-    return pwd_context.verify(plain_password, hashed_password)
-
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a JWT access token."""
-    return security.create_access_token(data, expires_delta)
-
+from backend.core.security import get_password_hash, verify_password, create_access_token
 
 # Registration endpoint
 @router.post("/register", response_model=schemas.User, status_code=201)

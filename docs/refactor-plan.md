@@ -673,7 +673,7 @@ This is a larger task — do it interface by interface:
 
 ### TASK-012 — Duplicated Password Hashing Functions
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
