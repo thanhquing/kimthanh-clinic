@@ -67,7 +67,6 @@ export interface MedicalRecord {
 
 export interface Doctor {
   id: string;
-  name: string;
   email: string;
   phone: string;
   specialization: string;
@@ -370,6 +369,23 @@ export interface DashboardWidget {
   title: string;
   data: any;
   config?: any;
+}
+
+export interface QueuePatient {
+  appointment_id: string;
+  patient_name: string;
+  queue_number?: string;
+  queue_type?: string;
+  status: string;
+  check_in_time?: string;
+  gender?: string;
+  date_of_birth?: string;
+  blood_group?: string;
+  allergies?: string;
+  medical_history?: string;
+  phone?: string;
+  reason?: string;
+  symptoms?: string;
 }
 
 export interface AppointmentCreate {

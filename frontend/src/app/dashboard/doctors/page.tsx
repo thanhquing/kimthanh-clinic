@@ -5,16 +5,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { 
-  Users, 
-  Plus, 
-  Search, 
+import {
+  Users,
+  Plus,
+  Search,
   Filter,
   MoreHorizontal,
   Edit,
   Trash2,
   Eye,
-  UserCheck
+  UserCheck,
+  Monitor
 } from 'lucide-react'
 import { doctorsAPI } from '@/lib/api'
 import DoctorForm from '@/components/forms/DoctorForm'
@@ -70,7 +71,8 @@ export default function DoctorsPage() {
   }
 
   const filteredDoctors = doctors.filter(doctor =>
-    doctor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    doctor?.first_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    doctor?.last_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     doctor.specialization.toLowerCase().includes(searchTerm.toLowerCase()) ||
     doctor.email.toLowerCase().includes(searchTerm.toLowerCase())
   )
@@ -174,7 +176,7 @@ export default function DoctorsPage() {
                           </div>
                           <div>
                             <p className="font-medium text-gray-900">
-                              Dr. {doctor.name}
+                              Dr. {doctor.first_name + ' ' + doctor.last_name}
                             </p>
                             <p className="text-sm text-gray-500">{doctor.email}</p>
                           </div>
@@ -197,13 +199,21 @@ export default function DoctorsPage() {
                       </td>
                       <td className="py-4 px-4">
                         <div className="flex items-center space-x-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Xem màn hình chờ"
+                            onClick={() => window.open(`/display/${doctor.id}`, '_blank')}
+                          >
+                            <Monitor className="w-4 h-4 text-blue-600" />
+                          </Button>
                           <Button variant="ghost" size="sm" onClick={() => openEditForm(doctor)}>
                             <Eye className="w-4 h-4" />
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => openEditForm(doctor)}>
                             <Edit className="w-4 h-4" />
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => {}}>
+                          <Button variant="ghost" size="sm" onClick={() => { }}>
                             <MoreHorizontal className="w-4 h-4" />
                           </Button>
                         </div>
@@ -213,7 +223,7 @@ export default function DoctorsPage() {
                 </tbody>
               </table>
             </div>
-            
+
             {filteredDoctors.length === 0 && (
               <div className="text-center py-12">
                 <UserCheck className="w-12 h-12 text-gray-400 mx-auto mb-4" />
@@ -233,7 +243,7 @@ export default function DoctorsPage() {
           <DialogHeader>
             <DialogTitle>{t('doctors.addTitle')}</DialogTitle>
           </DialogHeader>
-          <DoctorForm 
+          <DoctorForm
             onDoctorAdded={handleCreateOrUpdate}
             onCancel={() => setShowAddForm(false)}
           />
@@ -247,7 +257,7 @@ export default function DoctorsPage() {
             <DialogTitle>{t('doctors.editTitle')}</DialogTitle>
           </DialogHeader>
           {editingDoctor && (
-            <DoctorForm 
+            <DoctorForm
               doctor={editingDoctor}
               onDoctorAdded={handleCreateOrUpdate}
               onCancel={() => setShowEditForm(false)}

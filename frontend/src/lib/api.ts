@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
 const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -216,6 +216,16 @@ export const bookingAPI = {
 // Mock Records API for compatibility
 export const recordsAPI = {
   create: (data: any) => Promise.resolve({ success: true, data }),
+}
+
+// Queue API
+export const queueAPI = {
+  getRoomDisplay: (doctorId: number | string) =>
+    apiClient.get('/admin/queue/room-display', { params: { doctor_id: doctorId } }).then((res) => res.data),
+  callNext: (doctorId: number | string) =>
+    apiClient.post('/admin/queue/call-next', { doctor_id: doctorId }).then((res) => res.data),
+  noShow: (appointmentId: number | string) =>
+    apiClient.post('/admin/queue/no-show', { appointment_id: appointmentId }).then((res) => res.data),
 }
 
 export default apiClient

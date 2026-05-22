@@ -85,15 +85,15 @@ export default function SystemPage() {
                     <div className="flex items-center space-x-3">
                       <div className={cn(
                         "w-3 h-3 rounded-full",
-                        item.color === 'green' ? 'bg-green-500' : 
-                        item.color === 'yellow' ? 'bg-yellow-500' : 'bg-red-500'
+                        item.color === 'green' ? 'bg-green-500' :
+                          item.color === 'yellow' ? 'bg-yellow-500' : 'bg-red-500'
                       )}></div>
                       <span className="text-sm font-medium text-gray-900">{item.name}</span>
                     </div>
                     <span className={cn(
                       "text-xs font-medium",
-                      item.color === 'green' ? 'text-green-600' : 
-                      item.color === 'yellow' ? 'text-yellow-600' : 'text-red-600'
+                      item.color === 'green' ? 'text-green-600' :
+                        item.color === 'yellow' ? 'text-yellow-600' : 'text-red-600'
                     )}>
                       {item.status}
                     </span>
@@ -251,7 +251,7 @@ export default function SystemPage() {
                     className="w-full"
                   />
                 </div>
-                <Button 
+                <Button
                   onClick={handleSaveSettings}
                   disabled={isLoading}
                   className="w-full"

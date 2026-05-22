@@ -76,6 +76,7 @@ export function Sidebar() {
 
   const NAV = [
     { label: t('nav.dashboard'), href: ROUTES.DASHBOARD, icon: NAV_ICONS[0] },
+    { label: 'Phòng khám', href: '/dashboard/consultation', icon: NAV_ICONS[2] },
     { label: t('nav.patients'), href: ROUTES.PATIENTS, icon: NAV_ICONS[1] },
     { label: t('nav.doctors'), href: ROUTES.DOCTORS, icon: NAV_ICONS[2] },
     { label: t('nav.appointments'), href: ROUTES.APPOINTMENTS, icon: NAV_ICONS[3] },

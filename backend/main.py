@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from backend.routers import (
     patients, doctors, appointments, billing, auth, dashboard,
-    public_booking,
+    public_booking, queue
 )
 from backend.models import Base
 from backend.core.database import engine
@@ -342,6 +342,20 @@ async def get_doctors_simple():
     ]
 
 
+from fastapi import WebSocket, WebSocketDisconnect
+from backend.core.websocket import manager
+
+@app.websocket("/ws/queue/{doctor_id}")
+async def websocket_queue_endpoint(websocket: WebSocket, doctor_id: int):
+    await manager.connect(websocket, doctor_id)
+    try:
+        while True:
+            # We don't expect the client to send anything, but we must keep the connection open
+            # and handle client disconnects.
+            data = await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket, doctor_id)
+
 # Include routers
 app.include_router(auth.router)
 app.include_router(patients.router)
@@ -350,5 +364,6 @@ app.include_router(appointments.router)
 app.include_router(billing.router)
 app.include_router(dashboard.router)
 app.include_router(public_booking.router)
+app.include_router(queue.router)
 
 
