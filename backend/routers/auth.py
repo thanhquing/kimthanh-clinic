@@ -216,7 +216,7 @@ async def logout(
             audit.AuditLogger.log_logout(db, current_user.id, request)
     except Exception as e:
         # For development tokens, skip audit logging
-        logger.error(f"Audit logging skipped for development token: {e}")
+        logger.warning(f"Audit logging skipped for development token: {e}")
     
     return {"message": "Successfully logged out"}
 

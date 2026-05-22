@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -8,7 +9,7 @@ from ..models.user import User
 from ..schemas.dashboard import DashboardStats
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
-
+logger = logging.getLogger(__name__)
 
 @router.get("/stats", response_model=DashboardStats)
 async def get_stats(
@@ -33,11 +34,11 @@ async def get_stats(
             pendingAppointments=5
         )
         
-        print(f"Dashboard stats requested by user {current_user.username}")
+        logger.info(f"Dashboard stats requested by user {current_user.username}")
         return stats
         
     except Exception as e:
-        print(f"Error in dashboard stats: {e}")
+        logger.error(f"Error in dashboard stats: {e}")
         # Return fallback data if there's an error
         return DashboardStats(
             totalPatients=0,
@@ -71,11 +72,11 @@ if settings.DEV_MODE and settings.DEBUG:
                 pendingAppointments=5
             )
             
-            print("Dashboard stats requested (dev endpoint)")
+            logger.info("Dashboard stats requested (dev endpoint)")
             return stats
             
         except Exception as e:
-            print(f"Error in dashboard stats (dev): {e}")
+            logger.error(f"Error in dashboard stats (dev): {e}")
             # Return fallback data if there's an error
             return DashboardStats(
                 totalPatients=0,

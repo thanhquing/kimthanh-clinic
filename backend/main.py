@@ -21,9 +21,9 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     # Startup
-    print("🏥 Kimthanh Clinic starting up...")
-    print(f"Version: {settings.APP_VERSION}")
-    print(f"Database: {settings.DATABASE_URL}")
+    logger.info("🏥 Kimthanh Clinic starting up...")
+    logger.info(f"Version: {settings.APP_VERSION}")
+    logger.info(f"Database: {settings.DATABASE_URL}")
 
     # Defense-in-depth: warn at startup if secret keys look like dev defaults.
     # The validator in config.py should already block this in non-debug mode,
@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    print("🏥 Kimthanh Clinic shutting down...")
+    logger.info("🏥 Kimthanh Clinic shutting down...")
 
 
 app = FastAPI(
@@ -131,10 +131,7 @@ app.add_middleware(
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Handle all other exceptions."""
-    print(f"Unhandled exception: {str(exc)}")
-    import traceback
-
-    print(f"Full stack trace: {traceback.format_exc()}")
+    logger.error(f"Unhandled exception: {str(exc)}", exc_info=True)
     return JSONResponse(
         status_code=500,
         content={

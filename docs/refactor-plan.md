@@ -917,7 +917,7 @@ None.
 
 ### TASK-016 — Replace `print()` Statements with Logger
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
