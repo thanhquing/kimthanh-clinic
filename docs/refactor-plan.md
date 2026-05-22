@@ -486,7 +486,7 @@ None.
 
 ### TASK-009 — Replace `any` in Frontend API Client
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

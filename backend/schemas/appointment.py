@@ -43,6 +43,13 @@ class Appointment(AppointmentBase):
     created_by: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
+    # Booking fields
+    booking_channel: Optional[str] = None
+    is_paid: bool = False
+    queue_type: Optional[str] = None
+    queue_number: Optional[str] = None
+    check_in_time: Optional[datetime] = None
+    symptoms: Optional[str] = None
 
     class Config:
         from_attributes = True

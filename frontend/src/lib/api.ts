@@ -1,4 +1,23 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios'
+import type {
+  PatientCreate,
+  PatientUpdate,
+  PatientSearchParams,
+  DoctorCreate,
+  DoctorUpdate,
+  DoctorSearchParams,
+  AppointmentCreate,
+  AppointmentUpdate,
+  AppointmentSearchParams,
+  BillCreate,
+  BillUpdate,
+  BillSearchParams,
+  InventoryCreate,
+  InventoryUpdate,
+  InventorySearchParams,
+  PublicBookingCreate,
+  RecordCreate,
+} from '@/types/api'
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -56,70 +75,70 @@ export const authAPI = {
 
 // Patients API
 export const patientsAPI = {
-  getAll: (params?: any) =>
+  getAll: (params?: PatientSearchParams) =>
     apiClient.get('/patients/', { params }).then((res) => res.data),
 
-  getById: (id: number | string) =>
+  getById: (id: string) =>
     apiClient.get(`/patients/${id}`).then((res) => res.data),
 
-  create: (data: any) =>
+  create: (data: PatientCreate) =>
     apiClient.post('/patients/', data).then((res) => res.data),
 
-  update: (id: number | string, data: any) =>
+  update: (id: string, data: PatientUpdate) =>
     apiClient.put(`/patients/${id}`, data).then((res) => res.data),
 
-  delete: (id: number | string) =>
+  delete: (id: string) =>
     apiClient.delete(`/patients/${id}`).then((res) => res.data),
 }
 
 // Doctors API
 export const doctorsAPI = {
-  getAll: (params?: any) =>
+  getAll: (params?: DoctorSearchParams) =>
     apiClient.get('/doctors/', { params }).then((res) => res.data),
 
-  getById: (id: number) =>
+  getById: (id: string) =>
     apiClient.get(`/doctors/${id}`).then((res) => res.data),
 
-  create: (data: any) =>
+  create: (data: DoctorCreate) =>
     apiClient.post('/doctors/', data).then((res) => res.data),
 
-  update: (id: number | string, data: any) =>
+  update: (id: string, data: DoctorUpdate) =>
     apiClient.put(`/doctors/${id}`, data).then((res) => res.data),
 
-  delete: (id: number | string) =>
+  delete: (id: string) =>
     apiClient.delete(`/doctors/${id}`).then((res) => res.data),
 }
 
 // Appointments API
 export const appointmentsAPI = {
-  getAll: (params?: any) =>
+  getAll: (params?: AppointmentSearchParams) =>
     apiClient.get('/appointments/', { params }).then((res) => res.data),
 
-  getById: (id: number) =>
+  getById: (id: string) =>
     apiClient.get(`/appointments/${id}`).then((res) => res.data),
 
-  create: (data: any) =>
+  create: (data: AppointmentCreate) =>
     apiClient.post('/appointments/', data).then((res) => res.data),
 
-  update: (id: number | string, data: any) =>
+  update: (id: string, data: AppointmentUpdate) =>
     apiClient.put(`/appointments/${id}`, data).then((res) => res.data),
 
-  delete: (id: number | string) =>
+  delete: (id: string) =>
     apiClient.delete(`/appointments/${id}`).then((res) => res.data),
 }
 
 // Billing API
 export const billingAPI = {
-  getAll: (params?: any) =>
+  getAll: (params?: BillSearchParams) =>
     apiClient.get('/billing/bills', { params }).then((res) => res.data),
 
-  getById: (id: number) =>
+  getById: (id: string) =>
     apiClient.get(`/billing/bills/${id}`).then((res) => res.data),
 
-  create: (data: any) =>
+  create: (data: BillCreate) =>
     apiClient.post('/billing/bills', data).then((res) => res.data),
 
-  update: (id: number | string, data: any) =>
+  update: (id: string, data: BillUpdate) =>
     apiClient.put(`/billing/bills/${id}`, data).then((res) => res.data),
 
   delete: (id: string) =>
@@ -182,16 +201,16 @@ export const analyticsAPI = {
 
 // Inventory API
 export const inventoryAPI = {
-  getAll: (params?: any) =>
+  getAll: (params?: InventorySearchParams) =>
     apiClient.get('/inventory/', { params }).then((res) => res.data),
 
-  create: (data: any) =>
+  create: (data: InventoryCreate) =>
     apiClient.post('/inventory/', data).then((res) => res.data),
 
-  update: (id: number, data: any) =>
+  update: (id: string, data: InventoryUpdate) =>
     apiClient.put(`/inventory/${id}`, data).then((res) => res.data),
 
-  delete: (id: number) =>
+  delete: (id: string) =>
     apiClient.delete(`/inventory/${id}`).then((res) => res.data),
 }
 
@@ -209,22 +228,22 @@ export const bookingAPI = {
   lookupPatient: (phone: string) =>
     axios.post(`${API_BASE_URL}/public/patient-lookup`, { phone }).then((res) => res.data),
 
-  createBooking: (data: any) =>
+  createBooking: (data: PublicBookingCreate) =>
     axios.post(`${API_BASE_URL}/public/booking/create`, data).then((res) => res.data),
 }
 
 // Mock Records API for compatibility
 export const recordsAPI = {
-  create: (data: any) => Promise.resolve({ success: true, data }),
+  create: (data: RecordCreate) => Promise.resolve({ success: true, data }),
 }
 
 // Queue API
 export const queueAPI = {
-  getRoomDisplay: (doctorId: number | string) =>
+  getRoomDisplay: (doctorId: string) =>
     apiClient.get('/admin/queue/room-display', { params: { doctor_id: doctorId } }).then((res) => res.data),
-  callNext: (doctorId: number | string) =>
+  callNext: (doctorId: string) =>
     apiClient.post('/admin/queue/call-next', { doctor_id: doctorId }).then((res) => res.data),
-  noShow: (appointmentId: number | string) =>
+  noShow: (appointmentId: string) =>
     apiClient.post('/admin/queue/no-show', { appointment_id: appointmentId }).then((res) => res.data),
 }
 
