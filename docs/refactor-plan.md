@@ -1234,7 +1234,7 @@ None.
 
 ### TASK-021 — Delete `_original.py` Snapshot Files
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
