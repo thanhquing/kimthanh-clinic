@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 from datetime import datetime, date
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
@@ -8,6 +9,8 @@ from backend.core import database
 from backend.core import security as auth
 from backend import audit
 from backend.core.security import generate_doctor_id
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/doctors", tags=["Doctors"])
 
@@ -54,19 +57,22 @@ async def create_doctor(
     db.refresh(db_doctor)
     
     # Log doctor creation
-    user_id = current_user.id if current_user else None
-    audit.AuditLogger.log_create(
-        db, user_id, "doctors", db_doctor.id,
-        {
-            "doctor_id": doctor_id,
-            "first_name": doctor_data.first_name,
-            "last_name": doctor_data.last_name,
-            "specialization": doctor_data.specialization,
-            "license_number": doctor_data.license_number,
-            "email": doctor_data.email
-        },
-        request
-    )
+    try:
+        user_id = current_user.id if current_user else None
+        audit.AuditLogger.log_create(
+            db, user_id, "doctors", db_doctor.id,
+            {
+                "doctor_id": doctor_id,
+                "first_name": doctor_data.first_name,
+                "last_name": doctor_data.last_name,
+                "specialization": doctor_data.specialization,
+                "license_number": doctor_data.license_number,
+                "email": doctor_data.email
+            },
+            request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for doctors create: {e}")
     
     return db_doctor
 
@@ -193,11 +199,14 @@ async def update_doctor(
     db.refresh(doctor)
     
     # Log doctor update
-    user_id = current_user.id if current_user else None
-    audit.AuditLogger.log_update(
-        db, user_id, "doctors", doctor.id,
-        old_values, update_data, request
-    )
+    try:
+        user_id = current_user.id if current_user else None
+        audit.AuditLogger.log_update(
+            db, user_id, "doctors", doctor.id,
+            old_values, update_data, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for doctors update: {e}")
     
     return doctor
 
@@ -243,11 +252,14 @@ async def delete_doctor(
     db.commit()
     
     # Log doctor deletion
-    user_id = current_user.id if current_user else None
-    audit.AuditLogger.log_delete(
-        db, user_id, "doctors", doctor_id,
-        old_values, request
-    )
+    try:
+        user_id = current_user.id if current_user else None
+        audit.AuditLogger.log_delete(
+            db, user_id, "doctors", doctor_id,
+            old_values, request
+        )
+    except Exception as e:
+        logger.error(f"Audit logging failed for doctors delete: {e}")
     
     return {"message": "Doctor deleted successfully"}
 

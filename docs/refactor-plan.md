@@ -212,7 +212,7 @@ None.
 
 ### TASK-004 — CORS Allow All Headers Exposure
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

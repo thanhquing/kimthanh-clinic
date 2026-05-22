@@ -108,8 +108,16 @@ app.add_middleware(
         "OPTIONS",
         "PATCH",
     ],
-    allow_headers=["*"],
-    expose_headers=["*"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With",
+        "Accept",
+    ],
+    expose_headers=[
+        "X-RateLimit-Remaining",
+        "Retry-After",
+    ],
 )
 
 
