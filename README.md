@@ -1,5 +1,7 @@
 # 🏥 Kimthanh Clinic
 
+> 🤖 **AI agents (Claude, Cursor, Copilot, Cline, …): read [CLAUDE.md](CLAUDE.md) first** — it tells you which docs to load before doing any work in this repo.
+
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ![Demo](demo.gif)
