@@ -157,46 +157,19 @@ export const dashboardAPI = {
 // Analytics API
 export const analyticsAPI = {
   getPatientGrowth: () =>
-    apiClient.get('/dashboard/stats').then((res) => {
-      // Transform to chart data format
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-      return months.map((label, i) => ({
-        label,
-        value: Math.round(100 + Math.sin(i / 2) * 30 + i * 2),
-      }))
-    }),
+    apiClient.get('/dashboard/analytics/patient-growth').then((res) => res.data),
 
   getRevenueTrends: () =>
-    apiClient.get('/dashboard/stats').then((res) => {
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-      return months.map((label, i) => ({
-        label,
-        value: Math.round(5000 + Math.cos(i / 2.5) * 2000 + i * 500),
-      }))
-    }),
+    apiClient.get('/dashboard/analytics/revenue-trends').then((res) => res.data),
 
   getDepartmentDistribution: () =>
-    apiClient.get('/dashboard/stats').then(() => [
-      { label: 'Cardiology', value: 30, color: '#FF6B6B' },
-      { label: 'Neurology', value: 25, color: '#4ECDC4' },
-      { label: 'Pediatrics', value: 20, color: '#45B7D1' },
-      { label: 'Orthopedics', value: 15, color: '#96CEB4' },
-      { label: 'Other', value: 10, color: '#FFEAA7' },
-    ]),
+    apiClient.get('/dashboard/analytics/department-distribution').then((res) => res.data),
 
   getGenderDistribution: () =>
-    apiClient.get('/dashboard/stats').then(() => [
-      { label: 'Male', value: 45, color: '#4A90D9' },
-      { label: 'Female', value: 55, color: '#FF69B4' },
-    ]),
+    apiClient.get('/dashboard/analytics/gender-distribution').then((res) => res.data),
 
   getAgeGroupDistribution: () =>
-    apiClient.get('/dashboard/stats').then(() => [
-      { label: '0-18', value: 20, color: '#FF6B6B' },
-      { label: '19-35', value: 35, color: '#4ECDC4' },
-      { label: '36-50', value: 25, color: '#45B7D1' },
-      { label: '51+', value: 20, color: '#96CEB4' },
-    ]),
+    apiClient.get('/dashboard/analytics/age-distribution').then((res) => res.data),
 }
 
 // Inventory API
