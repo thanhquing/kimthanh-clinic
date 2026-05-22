@@ -554,7 +554,7 @@ None.
 
 ### TASK-010 — Replace `any` in Frontend Hooks
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

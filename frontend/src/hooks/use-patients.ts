@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { patientsAPI } from '@/lib/api'
-import { Patient, PatientSearchParams } from '@/types/api'
+import { Patient, PatientSearchParams, PatientCreate, PatientUpdate } from '@/types/api'
 
 interface PatientsState {
   patients: Patient[]
@@ -27,16 +27,17 @@ export function usePatients() {
         error: null,
         totalCount: data.length
       })
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to fetch patients'
       setState(prev => ({
         ...prev,
         isLoading: false,
-        error: error.message || 'Failed to fetch patients'
+        error: message
       }))
     }
   }, [])
 
-  const createPatient = useCallback(async (patientData: Omit<Patient, 'id'>) => {
+  const createPatient = useCallback(async (patientData: PatientCreate) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -50,17 +51,18 @@ export function usePatients() {
       }))
       
       return newPatient
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to create patient'
       setState(prev => ({
         ...prev,
         isLoading: false,
-        error: error.message || 'Failed to create patient'
+        error: message
       }))
       throw error
     }
   }, [])
 
-  const updatePatient = useCallback(async (id: number | string, patientData: Partial<Patient>) => {
+  const updatePatient = useCallback(async (id: string, patientData: PatientUpdate) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -75,17 +77,18 @@ export function usePatients() {
       }))
       
       return updatedPatient
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to update patient'
       setState(prev => ({
         ...prev,
         isLoading: false,
-        error: error.message || 'Failed to update patient'
+        error: message
       }))
       throw error
     }
   }, [])
 
-  const deletePatient = useCallback(async (id: number | string) => {
+  const deletePatient = useCallback(async (id: string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -97,17 +100,18 @@ export function usePatients() {
         isLoading: false,
         totalCount: prev.totalCount - 1
       }))
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to delete patient'
       setState(prev => ({
         ...prev,
         isLoading: false,
-        error: error.message || 'Failed to delete patient'
+        error: message
       }))
       throw error
     }
   }, [])
 
-  const getPatientById = useCallback(async (id: number | string) => {
+  const getPatientById = useCallback(async (id: string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }))
       
@@ -116,11 +120,12 @@ export function usePatients() {
       setState(prev => ({ ...prev, isLoading: false }))
       
       return patient
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to fetch patient'
       setState(prev => ({
         ...prev,
         isLoading: false,
-        error: error.message || 'Failed to fetch patient'
+        error: message
       }))
       throw error
     }
@@ -144,4 +149,4 @@ export function usePatients() {
     getPatientById,
     clearError
   }
-} 
+}

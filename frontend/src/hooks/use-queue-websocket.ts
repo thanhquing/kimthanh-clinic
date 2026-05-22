@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { API_BASE_URL } from '@/lib/api'
 
-export function useQueueWebSocket(doctorId: string | number) {
+export function useQueueWebSocket(doctorId: string) {
   const queryClient = useQueryClient()
   const wsRef = useRef<WebSocket | null>(null)
 

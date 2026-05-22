@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { authAPI } from '@/lib/api'
 import { User } from '@/types/api'
+import { AxiosError } from 'axios'
 import { ROUTES } from '@/lib/constants'
 
 interface AuthState {
@@ -103,18 +104,20 @@ export function useAuth() {
       })
       
       return response
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Login error:', error);
       // Clear any partial auth state on error
       localStorage.clear()
       // FastAPI detail can be a string OR an array of validation objects [{type, loc, msg, input}]
-      const detail = error.response?.data?.detail
       let errorMessage = 'Login failed'
-      if (typeof detail === 'string') {
-        errorMessage = detail
-      } else if (Array.isArray(detail)) {
-        errorMessage = detail.map((d: any) => d.msg || String(d)).join(', ')
-      } else if (error.message) {
+      if (error instanceof AxiosError) {
+        const detail = error.response?.data?.detail
+        if (typeof detail === 'string') {
+          errorMessage = detail
+        } else if (Array.isArray(detail)) {
+          errorMessage = detail.map((d: Record<string, unknown>) => String(d.msg || d)).join(', ')
+        }
+      } else if (error instanceof Error) {
         errorMessage = error.message
       }
       setAuthState(prev => ({

@@ -2,6 +2,8 @@
 
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { bookingAPI } from '@/lib/api'
+import { PublicBookingCreate } from '@/types/api'
+import { AxiosError } from 'axios'
 import toast from 'react-hot-toast'
 
 export function useSpecializations() {
@@ -41,12 +43,15 @@ export function useLookupPatient() {
 
 export function useCreateBooking() {
   return useMutation({
-    mutationFn: (data: any) => bookingAPI.createBooking(data),
+    mutationFn: (data: PublicBookingCreate) => bookingAPI.createBooking(data),
     onSuccess: () => {
       toast.success('Đặt lịch thành công!')
     },
-    onError: (error: any) => {
-      const message = error?.response?.data?.detail || 'Có lỗi xảy ra. Vui lòng thử lại.'
+    onError: (error: unknown) => {
+      let message = 'Có lỗi xảy ra. Vui lòng thử lại.'
+      if (error instanceof AxiosError) {
+        message = error.response?.data?.detail || message
+      }
       toast.error(message)
     },
   })
