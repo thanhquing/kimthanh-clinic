@@ -1425,7 +1425,7 @@ None.
 
 ### TASK-025 — Update Architecture Documentation
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 

@@ -23,6 +23,7 @@ flowchart LR
 
   subgraph FE [Frontend – Next.js + Tailwind]
     FE_Public["Public Pages"]
+    FE_PubBook["Public Booking"]
     FE_Login["Auth Screens"]
     FE_Dash["Role-based Dashboards"]
     FE_PAT["Patients Module"]
@@ -31,6 +32,7 @@ flowchart LR
     FE_BILL["Billing"]
     FE_INV["Inventory"]
     FE_REP["Reports"]
+    FE_Queue["Queue Display (TV)"]
   end
 
   subgraph API [Backend – FastAPI]
@@ -42,6 +44,8 @@ flowchart LR
     API_INV["/inventory"]
     API_REP["/reports"]
     API_ADMIN["/admin"]
+    API_PubBook["/public-booking"]
+    API_Queue["/queue (REST & WS)"]
   end
 
   subgraph DB [Database – SQLite/PostgreSQL]
@@ -63,6 +67,9 @@ flowchart LR
   FE_REP --> API_REP --> DB_Appointments & DB_Bills
   FE_Login --> API_AUTH --> DB_Users
   FE_Dash --> API_ADMIN --> DB_Users
+  FE_PubBook --> API_PubBook --> DB_Appointments & DB_Patients
+  FE_Queue --> API_Queue --> DB_Appointments
+
 ```
 
 ---
@@ -71,7 +78,8 @@ flowchart LR
 
 Each module includes:
 - FastAPI router in `backend/routers/`
-- Typed schema in `backend/schemas.py`
+- Domain-driven typed schemas in `backend/schemas/` directory
+- SQLAlchemy models in `backend/models/` directory
 - Reusable form + table components in `frontend/src/components/`
 
 | Module         | Frontend UI Components             | Backend Routes     | Database Tables       |
@@ -84,6 +92,8 @@ Each module includes:
 | Reports        | `ReportsPage`                      | `/reports`          | aggregate + computed  |
 | Auth           | `LoginForm`, `RoleRedirect`        | `/auth`             | `users`               |
 | Admin Settings | `AdminDashboard`, `UserManager`    | `/admin`            | `users`, `audit_logs` |
+| Queue System   | `QueueDisplay`                     | `/admin/queue`      | `appointments`        |
+| Public Booking | `PublicBookingForm`                | `/public-booking`   | `appointments`, `patients` |
 
 ---
 
@@ -102,10 +112,11 @@ Each module includes:
 ## ⚙️ Backend Conventions
 
 - All endpoints use `/api/v1/{module}` pattern
-- Pydantic schemas for type-safe request/response
+- Pydantic schemas for type-safe request/response (split logically in `backend/schemas/`)
 - Centralized database session with context-managed commits
 - Error handling via custom `HTTPException` mappers
 - Logs structured (ready for ELK/Datadog)
+- WebSockets (`backend/core/websocket.py`) power real-time updates for the Queue System
 
 ---
 
