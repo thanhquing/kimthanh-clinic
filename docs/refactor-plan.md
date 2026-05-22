@@ -1736,7 +1736,7 @@ None.
 
 ### TASK-031 — `BillUpdate` Uses Deprecated `.dict()` Method
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
