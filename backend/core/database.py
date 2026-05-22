@@ -68,7 +68,9 @@ if "sqlite" in DATABASE_URL:
         cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.close()
 
-# Initialize database (if not testing)
+# Initialize database (if not testing).
+# NOTE: This function is NOT called at import time — table creation
+# happens once in main.py's lifespan handler. Call explicitly in scripts/tests.
 def init_db():
     """Initialize database schema."""
     try:
@@ -78,6 +80,3 @@ def init_db():
     except Exception as e:
         logger.error(f"Failed to initialize database: {str(e)}")
         raise
-
-# Call initialization
-init_db()

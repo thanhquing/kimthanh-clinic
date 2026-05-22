@@ -335,7 +335,7 @@ None.
 
 ### TASK-006 — Duplicate `init_db()` Call in Database Module
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
