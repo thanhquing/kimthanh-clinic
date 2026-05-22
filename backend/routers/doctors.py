@@ -268,7 +268,7 @@ async def get_doctor_appointments(
     doctor_id: int,
     start_date: Optional[datetime] = Query(None, description="Filter by start date"),
     end_date: Optional[datetime] = Query(None, description="Filter by end date"),
-    status: Optional[str] = Query(None, description="Filter by appointment status"),
+    status_filter: Optional[str] = Query(None, alias="status_filter", description="Filter by appointment status"),
     current_user: models.User = Depends(auth.require_staff),
     db: Session = Depends(database.get_db)
 ):
@@ -291,8 +291,8 @@ async def get_doctor_appointments(
     if end_date:
         query = query.filter(models.Appointment.scheduled_datetime <= end_date)
     
-    if status:
-        query = query.filter(models.Appointment.status == status)
+    if status_filter:
+        query = query.filter(models.Appointment.status == status_filter)
     
     appointments = query.order_by(models.Appointment.scheduled_datetime).all()
     

@@ -99,7 +99,7 @@ async def get_bills(
     skip: int = 0,
     limit: int = 100,
     patient_id: Optional[int] = Query(None, description="Filter by patient ID"),
-    status: Optional[str] = Query(None, description="Filter by payment status"),
+    status_filter: Optional[str] = Query(None, alias="status_filter", description="Filter by payment status"),
     start_date: Optional[datetime] = Query(None, description="Filter by start date"),
     end_date: Optional[datetime] = Query(None, description="Filter by end date"),
     current_user: models.User = Depends(auth.require_receptionist),
@@ -113,8 +113,8 @@ async def get_bills(
     if patient_id:
         query = query.filter(models.Bill.patient_id == patient_id)
     
-    if status:
-        query = query.filter(models.Bill.payment_status == status)
+    if status_filter:
+        query = query.filter(models.Bill.payment_status == status_filter)
     
     if start_date:
         query = query.filter(models.Bill.bill_date >= start_date)

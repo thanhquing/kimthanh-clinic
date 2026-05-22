@@ -124,7 +124,7 @@ async def get_appointments(
     limit: int = 100,
     patient_id: Optional[int] = Query(None, description="Filter by patient ID"),
     doctor_id: Optional[int] = Query(None, description="Filter by doctor ID"),
-    status: Optional[str] = Query(None, description="Filter by appointment status"),
+    status_filter: Optional[str] = Query(None, alias="status_filter", description="Filter by appointment status"),
     start_date: Optional[datetime] = Query(None, description="Filter by start date"),
     end_date: Optional[datetime] = Query(None, description="Filter by end date"),
     current_user: models.User = Depends(auth.require_staff),
@@ -141,8 +141,8 @@ async def get_appointments(
     if doctor_id:
         query = query.filter(models.Appointment.doctor_id == doctor_id)
     
-    if status:
-        query = query.filter(models.Appointment.status == status)
+    if status_filter:
+        query = query.filter(models.Appointment.status == status_filter)
     
     if start_date:
         query = query.filter(models.Appointment.scheduled_datetime >= start_date)
@@ -312,7 +312,7 @@ async def delete_appointment(
 @router.put("/{appointment_id}/status")
 async def update_appointment_status(
     appointment_id: int,
-    status: AppointmentStatusEnum,
+    new_status: AppointmentStatusEnum,
     current_user: models.User = Depends(auth.require_staff),
     db: Session = Depends(database.get_db),
     request: Request = None
@@ -330,7 +330,7 @@ async def update_appointment_status(
         )
     
     old_status = appointment.status
-    appointment.status = status
+    appointment.status = new_status
     
     db.commit()
     db.refresh(appointment)
@@ -338,10 +338,10 @@ async def update_appointment_status(
     # Log status change
     audit.AuditLogger.log_update(
         db, current_user.id, "appointments", appointment.id,
-        {"status": old_status.value}, {"status": status.value}, request
+        {"status": old_status.value}, {"status": new_status.value}, request
     )
     
-    return {"message": f"Appointment status updated to {status.value}"}
+    return {"message": f"Appointment status updated to {new_status.value}"}
 
 @router.get("/calendar/{doctor_id}")
 async def get_doctor_calendar(
@@ -498,8 +498,8 @@ async def get_daily_appointments_report(
     
     for appointment in appointments:
         # Count by status
-        status = appointment.status.value
-        status_counts[status] = status_counts.get(status, 0) + 1
+        appt_status = appointment.status.value
+        status_counts[appt_status] = status_counts.get(appt_status, 0) + 1
         
         # Count by doctor
         doctor_counts[appointment.doctor_id] = doctor_counts.get(appointment.doctor_id, 0) + 1

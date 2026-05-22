@@ -379,7 +379,7 @@ None.
 
 ### TASK-007 — Router Import Shadows Stdlib `status`
 
-**STATUS: TODO**
+**STATUS: DONE**
 
 #### Problem
 
