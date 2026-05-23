@@ -60,19 +60,21 @@ backend/
 │   ├── queue_service.py     # Queue number generation, QR generation
 │   └── websocket.py         # WebSocket connection manager
 ├── models/
-│   ├── __init__.py           # Re-exports all models + Base
+│   ├── __init__.py          # Re-exports all models + Base
 │   ├── user.py
-│   ├── patient.py
+│   ├── patient.py           # includes is_active flag (TASK-AS-020)
 │   ├── doctor.py
 │   ├── appointment.py
-│   └── billing.py
+│   ├── billing.py
+│   └── medical_record.py
 ├── schemas/
-│   ├── __init__.py           # Wildcard re-exports
+│   ├── __init__.py          # Wildcard re-exports
 │   ├── auth.py
 │   ├── patient.py
 │   ├── doctor.py
 │   ├── appointment.py
 │   ├── billing.py
+│   ├── medical_record.py
 │   ├── public_booking.py
 │   ├── queue.py
 │   ├── dashboard.py
@@ -85,15 +87,15 @@ backend/
 │   ├── appointments.py
 │   ├── billing.py
 │   ├── dashboard.py
+│   ├── medical_records.py
 │   ├── public_booking.py
 │   └── queue.py
 ├── exceptions.py            # Custom exception hierarchy
 ├── audit.py                 # AuditLogger class + query helpers
-├── middleware.py             # Logging/Security/CORS middleware (legacy, partially unused)
-├── logger.py                # Logger setup (legacy, partially unused)
-├── backup.py                # SQLite backup manager (legacy, partially unused)
 └── seed_queue.py            # Dev seed script for queue testing
 ```
+
+> Previous revisions of this doc referenced `backend/middleware.py`, `backend/logger.py`, and `backend/backup.py` as legacy modules. They have all been removed (see TASK-AS-031).
 
 ### 2.2 Typing
 
@@ -169,10 +171,13 @@ router = APIRouter(prefix="/resource", tags=["Resource Name"])
 
 ### 2.6 Database / ORM Patterns
 
+- **PostgreSQL only.** SQLite URLs are rejected at startup ([backend/core/config.py](../backend/core/config.py)).
+- **Schema is managed by Alembic.** The app's `lifespan` MUST NOT call `Base.metadata.create_all()`. In Docker dev, [scripts/dev-entrypoint.sh](../scripts/dev-entrypoint.sh) bootstraps fresh DBs from models then `alembic stamp head`; existing DBs run `alembic upgrade head`. See [docs/docker-review.md](docker-review.md).
+- **New migrations MUST be idempotent.** Use `op.execute("CREATE INDEX IF NOT EXISTS ...")` / `ADD COLUMN IF NOT EXISTS` because `create_all()` may have applied the change first. For Postgres type changes, use raw `ALTER TABLE ... TYPE ... USING ...` (SQLAlchemy `alter_column` does not emit `USING`).
 - **Session injection**: Always use `db: Session = Depends(database.get_db)`.
 - **Never create raw sessions** outside the dependency system (except in scripts/seeds).
 - **Commit strategy**: Router handles `db.commit()`. The `get_db` dependency rolls back on unhandled exceptions.
-- **Querying**: Use SQLAlchemy ORM query API. No raw SQL strings.
+- **Querying**: Use SQLAlchemy ORM query API. No raw SQL strings in routers (raw SQL in Alembic migrations is fine).
 - **Pagination**: Always apply `.offset(skip).limit(limit)` before `.all()`.
 - **Existence checks**: Query → check `None` → raise `HTTPException(404)`.
 
@@ -534,7 +539,7 @@ To ensure any AI agent produces ~90% similar output:
 5. **Use the exact error message format** already in the codebase (lowercase, specific).
 6. **When adding a new schema**, mirror the Base/Create/Update/Read pattern.
 7. **When adding a new router**, mirror the closest existing router.
-8. **When adding a new hook**, mirror `use-patients.ts` or `use-doctors.ts`.
+8. **When adding a new server-state hook**, build it on top of [hooks/use-resource.ts](../frontend/src/hooks/use-resource.ts) (`createResourceHooks(api, qk.<resource>)`) — never write `useEffect + fetch` loops. See [hooks/use-patients.ts](../frontend/src/hooks/use-patients.ts) as the canonical example. Register the query key in [lib/query-keys.ts](../frontend/src/lib/query-keys.ts).
 
 ---
 

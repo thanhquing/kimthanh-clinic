@@ -18,8 +18,8 @@ class AppointmentBase(BaseModel):
     doctor_id: int
     scheduled_datetime: datetime
     duration_minutes: int = Field(30, ge=15, le=480)  # 15 min to 8 hours
-    reason: str = Field(..., min_length=1)
-    notes: Optional[str] = None
+    reason: str = Field(..., min_length=1, max_length=2000)
+    notes: Optional[str] = Field(None, max_length=2000)
 
 
 class AppointmentCreate(AppointmentBase):
@@ -31,9 +31,9 @@ class AppointmentUpdate(BaseModel):
     doctor_id: Optional[int] = None
     scheduled_datetime: Optional[datetime] = None
     duration_minutes: Optional[int] = Field(None, ge=15, le=480)
-    reason: Optional[str] = Field(None, min_length=1)
+    reason: Optional[str] = Field(None, min_length=1, max_length=2000)
     status: Optional[AppointmentStatusEnum] = None
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=2000)
 
 
 class Appointment(AppointmentBase):
@@ -49,7 +49,7 @@ class Appointment(AppointmentBase):
     queue_type: Optional[str] = None
     queue_number: Optional[str] = None
     check_in_time: Optional[datetime] = None
-    symptoms: Optional[str] = None
+    symptoms: Optional[str] = Field(None, max_length=2000)
 
     class Config:
         from_attributes = True
@@ -61,6 +61,6 @@ class SmartAppointmentRequest(BaseModel):
     preferred_date: date
     preferred_time: Optional[time] = None
     duration_minutes: int = Field(30, ge=15, le=480)
-    reason: str = Field(..., min_length=1)
-    notes: Optional[str] = None
+    reason: str = Field(..., min_length=1, max_length=2000)
+    notes: Optional[str] = Field(None, max_length=2000)
     appointment_id: Optional[str] = None 

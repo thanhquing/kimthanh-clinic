@@ -6,13 +6,14 @@ Kimthanh Clinic is a modern, modular Clinic Management System designed to stream
 
 ## 📦 Core Tech Stack
 
-- **Frontend:** Next.js 14 + Tailwind CSS v4
+- **Frontend:** Next.js 14 + Tailwind CSS + TypeScript
 - **Backend:** FastAPI (Python 3.11+)
-- **Database:** SQLite (dev) → PostgreSQL (prod)
+- **Database:** PostgreSQL 16 (cả dev và prod — SQLite không được hỗ trợ, bị reject ở startup). Schema do Alembic quản; xem [docker-review.md](docker-review.md).
+- **Cache / Queue:** Redis 7
 - **APIs:** REST-first, OpenAPI auto-generated docs
-- **State Management:** React Server Components + Local State
+- **State Management (Frontend):** React Query (`@tanstack/react-query`) cho toàn bộ server state; React Hook Form + Zod cho form state. Xem [frontend-architecture.md](frontend-architecture.md).
 - **Authentication:** Role-based via JWT (extendable to OAuth/SAML)
-- **Deployment:** Docker (CI-ready)
+- **Deployment:** Docker Compose (dev sẵn sàng; prod được defer — xem [docker-review.md](docker-review.md))
 
 ---
 
@@ -48,7 +49,7 @@ flowchart LR
     API_Queue["/queue (REST & WS)"]
   end
 
-  subgraph DB [Database – SQLite/PostgreSQL]
+  subgraph DB [Database – PostgreSQL 16]
     DB_Users
     DB_Patients
     DB_Doctors

@@ -1,68 +1,60 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import PatientForm from "@/components/forms/PatientForm";
-import { patientsAPI } from "@/lib/api";
-import { 
-  Users, 
-  Search, 
-  Plus, 
+import { useCreatePatient, usePatientList, useUpdatePatient } from "@/hooks/use-patients";
+import {
+  Users,
+  Search,
+  Plus,
   Filter,
-  MoreHorizontal,
   Phone,
   Mail,
-  Calendar
+  Calendar,
 } from "lucide-react";
 
-import type { Patient } from '@/types/api';
+import type { Patient, PatientCreate, PatientUpdate } from '@/types/api';
 import { useLanguage } from '@/hooks/use-language';
 
 const PatientList = React.memo(function PatientList() {
   const { t } = useLanguage();
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        setLoading(true);
-        const data = await patientsAPI.getAll();
-        setPatients(data);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
+  const { data: patients = [], isPending: loading } = usePatientList();
+  const createPatient = useCreatePatient();
+  const updatePatient = useUpdatePatient();
 
   const openAddForm = () => setShowAddForm(true);
   const openEditForm = (p: Patient) => { setEditingPatient(p); setShowEditForm(true); };
 
-  const handleCreateOrUpdate = async (data: any) => {
+  const handleCreateOrUpdate = async (data: PatientCreate | PatientUpdate) => {
     if (editingPatient) {
-      const updated = await patientsAPI.update(editingPatient.id, data);
-      setPatients(prev => prev.map(pt => pt.id === editingPatient.id ? updated : pt));
+      await updatePatient.mutateAsync({ id: editingPatient.id, data });
       setShowEditForm(false);
       setEditingPatient(null);
     } else {
-      const created = await patientsAPI.create(data);
-      setPatients(prev => [created, ...prev]);
+      await createPatient.mutateAsync(data as PatientCreate);
       setShowAddForm(false);
     }
   };
 
-  const filteredPatients = patients.filter(patient =>
-    `${patient.first_name} ${patient.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (patient.email?.toLowerCase() || '').includes(searchTerm.toLowerCase())
+  const filteredPatients = useMemo(
+    () =>
+      patients.filter((p) => {
+        const q = searchTerm.toLowerCase();
+        return (
+          `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+          (p.email?.toLowerCase() || '').includes(q)
+        );
+      }),
+    [patients, searchTerm],
   );
 
   if (loading) {

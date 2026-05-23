@@ -1,19 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { patientsAPI } from "@/lib/api";
+import { useRef } from "react";
 import { Bill } from '@/types/api';
 import { useLanguage } from '@/hooks/use-language';
 
 export default function BillDetails({ bill, onClose }: { bill: Bill; onClose: () => void }) {
   const { t } = useLanguage();
   const printRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    (async () => {
-      await patientsAPI.getAll();
-    })();
-  }, [bill]);
 
   const handlePrint = () => {
     if (printRef.current) {

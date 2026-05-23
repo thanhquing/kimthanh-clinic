@@ -1,41 +1,22 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { queueAPI } from '@/lib/api'
+import React, { useState } from 'react'
+import { useCallNext, useNoShow, useRoomDisplay } from '@/hooks/use-queue'
 import { useQueueWebSocket } from '@/hooks/use-queue-websocket'
 import QRCodeModal from '@/components/consultation/QRCodeModal'
 import { QueuePatient } from '@/types/api'
 import { format } from 'date-fns'
 
 export default function ConsultationPage() {
-  const queryClient = useQueryClient()
   const doctorId = '1' // Hardcoded for demo, normally from auth context
   useQueueWebSocket(doctorId)
-  
+
   const [isQRModalOpen, setIsQRModalOpen] = useState(false)
   const [selectedPatient, setSelectedPatient] = useState<QueuePatient | null>(null)
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['room-display', doctorId],
-    queryFn: () => queueAPI.getRoomDisplay(doctorId),
-    refetchOnWindowFocus: false,
-  })
-
-  const callNextMutation = useMutation({
-    mutationFn: () => queueAPI.callNext(doctorId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['room-display', doctorId] })
-      setSelectedPatient(null)
-    }
-  })
-
-  const noShowMutation = useMutation({
-    mutationFn: (appointmentId: string) => queueAPI.noShow(appointmentId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['room-display', doctorId] })
-    }
-  })
+  const { data, isPending: isLoading } = useRoomDisplay(doctorId)
+  const callNextMutation = useCallNext()
+  const noShowMutation = useNoShow(doctorId)
 
   const handleOpenDisplay = () => {
     window.open(`/display/${doctorId}`, '_blank')
@@ -137,7 +118,7 @@ export default function ConsultationPage() {
               {displayPatient.appointment_id === current_patient?.appointment_id && (
                 <div className="p-4 border-t border-slate-100 bg-slate-50 flex gap-4">
                   <button 
-                    onClick={() => callNextMutation.mutate()}
+                    onClick={() => callNextMutation.mutate(doctorId, { onSuccess: () => setSelectedPatient(null) })}
                     disabled={callNextMutation.isPending}
                     className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-sm transition-colors disabled:opacity-50"
                   >
@@ -163,7 +144,7 @@ export default function ConsultationPage() {
             {waiting_patients?.length > 0 && (
               <button 
                 onClick={() => {
-                  if(!current_patient) callNextMutation.mutate()
+                  if(!current_patient) callNextMutation.mutate(doctorId, { onSuccess: () => setSelectedPatient(null) })
                 }}
                 className="text-sm px-3 py-1 bg-green-100 text-green-700 rounded-lg font-medium hover:bg-green-200"
               >

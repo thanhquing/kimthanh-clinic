@@ -36,11 +36,14 @@ services:
       - REDIS_PASSWORD=${REDIS_PASSWORD:-kimthanh_dev}
       - DEBUG=true
       - DEV_MODE=true
-      - TOKEN_SECRET_KEY=dev_secret_key
-      - REFRESH_TOKEN_SECRET_KEY=dev_refresh_key
+      - TOKEN_SECRET_KEY=${TOKEN_SECRET_KEY:-dev_secret_key}
+      - REFRESH_TOKEN_SECRET_KEY=${REFRESH_TOKEN_SECRET_KEY:-dev_refresh_key}
       - LOG_LEVEL=DEBUG
     volumes:
       - ./backend:/app/backend
+      - ./alembic:/app/alembic
+      - ./alembic.ini:/app/alembic.ini
+      - ./scripts:/app/scripts
       - ./logs:/app/logs
       - ./uploads:/app/uploads
     ports:
@@ -50,7 +53,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    command: uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+    # Bootstraps schema on fresh DBs, runs Alembic on existing DBs, then starts uvicorn.
+    # See scripts/dev-entrypoint.sh for details.
+    command: sh /app/scripts/dev-entrypoint.sh
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -77,6 +82,12 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
 
 volumes:
   postgres_dev_data:

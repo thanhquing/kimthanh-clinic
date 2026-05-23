@@ -1,86 +1,70 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Table from "@/components/ui/table";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Appointment, AppointmentCreate, AppointmentUpdate, Patient, Doctor } from '@/types/api';
-import { appointmentsAPI, patientsAPI, doctorsAPI } from '@/lib/api';
+import { Appointment, AppointmentCreate, AppointmentUpdate } from '@/types/api';
+import {
+  useAppointmentList,
+  useCreateAppointment,
+  useDeleteAppointment,
+  useUpdateAppointment,
+} from '@/hooks/use-appointments';
+import { usePatientList } from '@/hooks/use-patients';
+import { useDoctorList } from '@/hooks/use-doctors';
 import AppointmentForm from '@/components/forms/AppointmentForm';
 import toast from 'react-hot-toast';
 import { useLanguage } from '@/hooks/use-language';
 
 interface AppointmentListProps {
   appointments?: Appointment[];
-  onAppointmentsChange?: () => void;
 }
 
-export default function AppointmentList({ appointments: initialAppointments, onAppointmentsChange }: AppointmentListProps) {
+export default function AppointmentList({ appointments: initialAppointments }: AppointmentListProps) {
   const { t } = useLanguage();
-  const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments || []);
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const listQuery = useAppointmentList(undefined, { enabled: !initialAppointments });
+  const appointments = initialAppointments ?? listQuery.data ?? [];
+  const loading = !initialAppointments && listQuery.isPending;
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [appointmentsData, patientsData, doctorsData] = await Promise.all([
-        appointmentsAPI.getAll(),
-        patientsAPI.getAll(),
-        doctorsAPI.getAll()
-      ]);
-      setAppointments(appointmentsData as Appointment[]);
-      setPatients(patientsData);
-      setDoctors(doctorsData);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('appointments.msgLoadFailed')
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: patients = [] } = usePatientList();
+  const { data: doctors = [] } = useDoctorList();
+
+  const createAppointment = useCreateAppointment();
+  const updateAppointment = useUpdateAppointment();
+  const deleteAppointment = useDeleteAppointment();
 
   const handleCreateOrUpdate = async (appointmentData: AppointmentCreate | AppointmentUpdate) => {
     try {
       if (editingAppointment) {
-        const updatedAppointment = await appointmentsAPI.update(editingAppointment.id, appointmentData as AppointmentUpdate);
-        setAppointments(prev => prev.map(a => a.id === editingAppointment.id ? updatedAppointment as Appointment : a));
+        await updateAppointment.mutateAsync({
+          id: editingAppointment.id,
+          data: appointmentData as AppointmentUpdate,
+        });
         setShowEditForm(false);
         setEditingAppointment(null);
         toast.success(t('appointments.msgUpdateSuccess'));
       } else {
-        const newAppointment = await appointmentsAPI.create(appointmentData as AppointmentCreate);
-        setAppointments(prev => [...prev, newAppointment]);
+        await createAppointment.mutateAsync(appointmentData as AppointmentCreate);
         setShowAddForm(false);
         toast.success(t('appointments.msgAddSuccess'));
       }
-      if (onAppointmentsChange) onAppointmentsChange();
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('appointments.msgSaveFailed')
-      toast.error(message);
+    } catch {
+      // Provider onError handles toast.
     }
   };
 
   const handleDeleteAppointment = async (appointmentId: string) => {
     if (!confirm(t('appointments.msgConfirmDelete'))) return;
-    
     try {
-      await appointmentsAPI.delete(appointmentId);
-      setAppointments(prev => prev.filter(a => a.id !== appointmentId));
+      await deleteAppointment.mutateAsync(appointmentId);
       toast.success(t('appointments.msgDeleteSuccess'));
-      if (onAppointmentsChange) onAppointmentsChange();
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('appointments.msgDeleteFailed')
-      toast.error(message);
+    } catch {
+      // Provider onError handles toast.
     }
   };
 
@@ -101,18 +85,6 @@ export default function AppointmentList({ appointments: initialAppointments, onA
   const getDoctorName = (doctorId: string) => {
     const doctor = doctors.find(d => String(d.id) === String(doctorId));
     return doctor ? `${doctor.first_name} ${doctor.last_name}` : `${t('appointments.doctor')} ${doctorId}`;
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'scheduled': return 'bg-blue-100 text-blue-800';
-      case 'confirmed': return 'bg-green-100 text-green-800';
-      case 'in_progress': return 'bg-yellow-100 text-yellow-800';
-      case 'completed': return 'bg-green-100 text-green-800';
-      case 'cancelled': return 'bg-red-100 text-red-800';
-      case 'no_show': return 'bg-gray-100 text-gray-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
   };
 
   return (

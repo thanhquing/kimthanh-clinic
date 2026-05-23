@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,69 +8,33 @@ import { AnimatedStatsCard } from '@/components/charts/AnimatedStatsCard';
 import { AnimatedBarChart } from '@/components/charts/AnimatedBarChart';
 import { AnimatedPieChart } from '@/components/charts/AnimatedPieChart';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { patientsAPI, analyticsAPI } from '@/lib/api';
-import { Patient } from '@/types/api';
+import { usePatientList } from '@/hooks/use-patients';
+import { useAgeDistribution, useGenderDistribution } from '@/hooks/use-dashboard';
 import { useLanguage } from '@/hooks/use-language';
-import { cn } from '@/lib/utils';
 
 export default function PatientsPage() {
   const { t } = useLanguage();
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [analyticsData, setAnalyticsData] = useState<any>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        
-        // Fetch patients data
-        const patientsData = await patientsAPI.getAll();
-        setPatients(patientsData);
-        setFilteredPatients(patientsData);
-        
-        // Fetch analytics data
-        const [genderDistribution, ageGroupDistribution] = await Promise.all([
-          analyticsAPI.getGenderDistribution(),
-          analyticsAPI.getAgeGroupDistribution()
-        ]);
-        
-        setAnalyticsData({
-          genderDistribution,
-          ageGroupDistribution
-        });
-      } catch (error) {
-        console.error('Failed to fetch patients data:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const { data: patients = [], isPending } = usePatientList();
+  const { data: genderDistribution } = useGenderDistribution();
+  const { data: ageGroupDistribution } = useAgeDistribution();
+  const analyticsReady = !!genderDistribution && !!ageGroupDistribution;
 
-    fetchData();
-  }, []);
-
-  useEffect(() => {
-    let filtered = patients;
-
-    if (searchTerm) {
-      filtered = filtered.filter(patient => {
-        const fullName = `${patient.first_name} ${patient.last_name}`.toLowerCase()
-        return fullName.includes(searchTerm.toLowerCase()) ||
-          (patient.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          patient.phone.includes(searchTerm)
-      });
-    }
-
-    // Status filter not applicable — BE Patient has no status field
-    // Kept for future use if status is added
-
-    setFilteredPatients(filtered);
-  }, [patients, searchTerm, statusFilter]);
+  const filteredPatients = useMemo(() => {
+    if (!searchTerm) return patients;
+    const needle = searchTerm.toLowerCase();
+    return patients.filter((p) => {
+      const fullName = `${p.first_name} ${p.last_name}`.toLowerCase();
+      return (
+        fullName.includes(needle) ||
+        (p.email || '').toLowerCase().includes(needle) ||
+        p.phone.includes(searchTerm)
+      );
+    });
+  }, [patients, searchTerm]);
 
   const stats = [
     {
@@ -149,7 +113,7 @@ export default function PatientsPage() {
     return Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
   };
 
-  if (isLoading) {
+  if (isPending) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center space-y-4">
@@ -187,18 +151,18 @@ export default function PatientsPage() {
       </div>
 
       {/* Charts Section */}
-      {analyticsData && (
+      {analyticsReady && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <AnimatedPieChart
             title={t('dashboard.genderDistribution')}
             description={t('dashboard.genderDistributionDesc')}
-            data={analyticsData.genderDistribution}
+            data={genderDistribution!.map((d) => ({ ...d, color: d.color ?? '#94a3b8' }))}
             height={300}
           />
           <AnimatedBarChart
             title={t('dashboard.ageGroupDistribution')}
             description={t('dashboard.ageGroupDistributionDesc')}
-            data={analyticsData.ageGroupDistribution}
+            data={ageGroupDistribution!.map((d) => ({ ...d, color: d.color ?? '#94a3b8' }))}
             height={300}
           />
         </div>

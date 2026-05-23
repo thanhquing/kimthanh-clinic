@@ -1,34 +1,20 @@
-import { useCrudResource } from './use-crud-resource'
 import { patientsAPI } from '@/lib/api'
-import { Patient, PatientSearchParams, PatientCreate, PatientUpdate } from '@/types/api'
+import { qk } from '@/lib/query-keys'
+import type {
+  Patient,
+  PatientCreate,
+  PatientUpdate,
+  PatientSearchParams,
+} from '@/types/api'
+import { createResourceHooks } from './use-resource'
 
-export function usePatients() {
-  const {
-    items: patients,
-    isLoading,
-    error,
-    totalCount,
-    fetchItems: fetchPatients,
-    createItem: createPatient,
-    updateItem: updatePatient,
-    deleteItem: deletePatient,
-    getItemById: getPatientById,
-    clearError
-  } = useCrudResource<Patient, PatientSearchParams, PatientCreate, PatientUpdate>(
-    patientsAPI,
-    'patient'
-  )
+const hooks = createResourceHooks<Patient, Patient[], PatientSearchParams, PatientCreate, PatientUpdate>(
+  patientsAPI,
+  qk.patients,
+)
 
-  return {
-    patients,
-    isLoading,
-    error,
-    totalCount,
-    fetchPatients,
-    createPatient,
-    updatePatient,
-    deletePatient,
-    getPatientById,
-    clearError
-  }
-}
+export const usePatientList = hooks.useList
+export const usePatient = hooks.useDetail
+export const useCreatePatient = hooks.useCreate
+export const useUpdatePatient = hooks.useUpdate
+export const useDeletePatient = hooks.useDelete

@@ -25,8 +25,8 @@ class Settings(BaseSettings):
     # Flag used in various places for bypass/relaxed behavior in development/tests
     test_mode: bool = False
     
-    # Database
-    DATABASE_URL: str = "sqlite:///./hospital.db"
+    # Database — PostgreSQL only. SQLite is intentionally NOT supported (see docker-compose.dev.yml).
+    DATABASE_URL: str = "postgresql://kimthanh_dev:kimthanh_dev@localhost:5432/kimthanh_dev"
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 10
     DB_POOL_TIMEOUT: int = 30
@@ -102,7 +102,15 @@ class Settings(BaseSettings):
         
         @validator("DATABASE_URL")
         def validate_database_url(cls, v: str) -> str:
-            # Relaxed validator for local development; allow sqlite file
+            if v.startswith("sqlite"):
+                raise ValueError(
+                    "SQLite is not supported. Use PostgreSQL: "
+                    "postgresql://user:pass@host:5432/dbname"
+                )
+            if not (v.startswith("postgresql://") or v.startswith("postgresql+")):
+                raise ValueError(
+                    f"DATABASE_URL must be a PostgreSQL URL (got: {v[:30]}...)"
+                )
             return v
         
         @validator("ALLOWED_ORIGINS")

@@ -197,20 +197,8 @@ def generate_bill_id() -> str:
     return generate_entity_id("B")
 
 
-def generate_prescription_id() -> str:
-    return generate_entity_id("PR")
-
-
-def generate_inventory_id() -> str:
-    return generate_entity_id("I")
-
-
 def generate_payment_id() -> str:
     return generate_entity_id("PAY")
-
-
-def generate_transaction_id() -> str:
-    return generate_entity_id("T")
 
 
 def generate_record_id() -> str:

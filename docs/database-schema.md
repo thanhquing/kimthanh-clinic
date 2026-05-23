@@ -1,6 +1,6 @@
 # 🗄️ Kimthanh Clinic — Database Schema
 
-Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho development và PostgreSQL cho production. Tất cả models được định nghĩa trong `backend/models/`.
+Tài liệu mô tả toàn bộ database schema. **Hệ thống dùng PostgreSQL 16 cho cả dev và production** — SQLite đã bị loại bỏ và sẽ bị reject ở startup ([backend/core/config.py](../backend/core/config.py)). Tất cả models được định nghĩa trong `backend/models/`. Schema được quản lý qua Alembic ([alembic/versions/](../alembic/versions/)); xem [docs/docker-review.md](docker-review.md) cho startup flow.
 
 ---
 
@@ -98,10 +98,11 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 | emergency_contact_relationship | VARCHAR(50) | NULLABLE | Mối quan hệ |
 | insurance_provider | VARCHAR(100) | NULLABLE | Tên bảo hiểm |
 | insurance_number | VARCHAR(50) | NULLABLE | Số bảo hiểm |
-| allergies | TEXT | NULLABLE | Dị ứng |
-| medical_history | TEXT | NULLABLE | Tiền sử bệnh |
-| created_at | DATETIME | DEFAULT NOW() | Ngày tạo |
-| updated_at | DATETIME | ON UPDATE NOW() | Ngày cập nhật |
+| allergies | TEXT | NULLABLE | Dị ứng (Pydantic max_length=2000) |
+| medical_history | TEXT | NULLABLE | Tiền sử bệnh (Pydantic max_length=2000) |
+| is_active | BOOLEAN | NOT NULL, DEFAULT TRUE | Soft-delete / lifecycle flag (TASK-AS-020) |
+| created_at | TIMESTAMPTZ | DEFAULT NOW() | Ngày tạo |
+| updated_at | TIMESTAMPTZ | ON UPDATE NOW() | Ngày cập nhật |
 
 **Indexes:**
 - `idx_patient_name` on (`first_name`, `last_name`)
@@ -111,6 +112,8 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 **Relationships:**
 - `appointments` ← Appointment (one-to-many)
 - `bills` ← Bill (one-to-many)
+- `documents` ← PatientDocument (one-to-many)
+- `medical_records` ← MedicalRecord (one-to-many)
 
 ---
 
@@ -172,20 +175,27 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 | appointment_id | VARCHAR(20) | UNIQUE, NOT NULL, INDEX | ID lịch hẹn (A... format) |
 | patient_id | INTEGER | FK → patients.id, NOT NULL | Bệnh nhân |
 | doctor_id | INTEGER | FK → doctors.id, NOT NULL | Bác sĩ |
-| scheduled_datetime | DATETIME | NOT NULL | Thời gian hẹn |
+| scheduled_datetime | TIMESTAMPTZ | NOT NULL | Thời gian hẹn (TASK-AS-023) |
 | duration_minutes | INTEGER | DEFAULT 30 | Thời lượng (phút) |
-| reason | TEXT | NOT NULL | Lý do khám |
+| reason | TEXT | NOT NULL | Lý do khám (Pydantic max_length=2000) |
 | status | ENUM | DEFAULT 'scheduled' | `scheduled`, `confirmed`, `in_progress`, `completed`, `cancelled`, `no_show` |
-| notes | TEXT | NULLABLE | Ghi chú |
+| notes | TEXT | NULLABLE | Ghi chú (Pydantic max_length=2000) |
 | created_by | INTEGER | FK → users.id, NULLABLE | Người tạo |
-| created_at | DATETIME | DEFAULT NOW() | Ngày tạo |
-| updated_at | DATETIME | ON UPDATE NOW() | Ngày cập nhật |
+| booking_channel | VARCHAR(20) | DEFAULT 'WEB' | `WEB`, `PHONE`, `WALK_IN` (TASK-AS-022) |
+| is_paid | BOOLEAN | DEFAULT FALSE | Đã thanh toán phí khám |
+| queue_type | VARCHAR(20) | DEFAULT 'NORMAL' | `NORMAL`, `PRIORITY` (TASK-AS-022) |
+| queue_number | VARCHAR(10) | NULLABLE | Số thứ tự (vd `KT-102`) |
+| check_in_time | TIMESTAMPTZ | NULLABLE | Thời điểm check-in thực tế |
+| symptoms | TEXT | NULLABLE | Triệu chứng ban đầu (Pydantic max_length=2000) |
+| created_at | TIMESTAMPTZ | DEFAULT NOW() | Ngày tạo |
+| updated_at | TIMESTAMPTZ | ON UPDATE NOW() | Ngày cập nhật |
 
 **Indexes:**
 - `idx_appointment_datetime` on `scheduled_datetime`
 - `idx_appointment_status` on `status`
 - `idx_appointment_patient` on `patient_id`
 - `idx_appointment_doctor` on `doctor_id`
+- `idx_appointment_created_by` on `created_by` (TASK-AS-025)
 
 **Relationships:**
 - `patient` → Patient (many-to-one)
@@ -202,22 +212,23 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 | bill_id | VARCHAR(20) | UNIQUE, NOT NULL, INDEX | ID hóa đơn (B... format) |
 | patient_id | INTEGER | FK → patients.id, NOT NULL | Bệnh nhân |
 | appointment_id | INTEGER | FK → appointments.id, NULLABLE | Lịch hẹn liên quan |
-| bill_date | DATETIME | NOT NULL | Ngày xuất hóa đơn |
-| due_date | DATETIME | NOT NULL | Ngày đáo hạn |
-| subtotal | FLOAT | NOT NULL | Tổng phụ |
-| tax_amount | FLOAT | DEFAULT 0.0 | Thuế |
-| discount_amount | FLOAT | DEFAULT 0.0 | Giảm giá |
-| total_amount | FLOAT | NOT NULL | Tổng tiền |
-| paid_amount | FLOAT | DEFAULT 0.0 | Đã thanh toán |
+| bill_date | TIMESTAMPTZ | NOT NULL | Ngày xuất hóa đơn (TASK-AS-023) |
+| due_date | TIMESTAMPTZ | NOT NULL | Ngày đáo hạn (TASK-AS-023) |
+| subtotal | FLOAT | NOT NULL | Tổng phụ — **TODO: → NUMERIC(12,2)** (TASK-AS-021) |
+| tax_amount | FLOAT | DEFAULT 0.0 | Thuế — **TODO: → NUMERIC(12,2)** |
+| discount_amount | FLOAT | DEFAULT 0.0 | Giảm giá — **TODO: → NUMERIC(12,2)** |
+| total_amount | FLOAT | NOT NULL | Tổng tiền — **TODO: → NUMERIC(12,2)** |
+| paid_amount | FLOAT | DEFAULT 0.0 | Đã thanh toán — **TODO: → NUMERIC(12,2)** |
 | payment_status | ENUM | DEFAULT 'pending' | `pending`, `paid`, `partial`, `cancelled` |
-| notes | TEXT | NULLABLE | Ghi chú |
-| created_at | DATETIME | DEFAULT NOW() | Ngày tạo |
-| updated_at | DATETIME | ON UPDATE NOW() | Ngày cập nhật |
+| notes | TEXT | NULLABLE | Ghi chú (Pydantic max_length=2000) |
+| created_at | TIMESTAMPTZ | DEFAULT NOW() | Ngày tạo |
+| updated_at | TIMESTAMPTZ | ON UPDATE NOW() | Ngày cập nhật |
 
 **Indexes:**
 - `idx_bill_date` on `bill_date`
 - `idx_bill_status` on `payment_status`
 - `idx_bill_patient` on `patient_id`
+- `idx_bill_appointment` on `appointment_id` (TASK-AS-025)
 
 **Relationships:**
 - `patient` → Patient (many-to-one)
@@ -232,12 +243,15 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
 | id | INTEGER | PK, AUTOINCREMENT, INDEX | Primary key |
-| bill_id | INTEGER | FK → bills.id, NOT NULL | Hóa đơn |
+| bill_id | INTEGER | FK → bills.id, NOT NULL, INDEX | Hóa đơn (TASK-AS-025) |
 | item_name | VARCHAR(100) | NOT NULL | Tên item |
-| description | TEXT | NULLABLE | Mô tả |
+| description | TEXT | NULLABLE | Mô tả (Pydantic max_length=1000) |
 | quantity | INTEGER | DEFAULT 1 | Số lượng |
-| unit_price | FLOAT | NOT NULL | Đơn giá |
-| total_price | FLOAT | NOT NULL | Thành tiền |
+| unit_price | FLOAT | NOT NULL | Đơn giá — **TODO: → NUMERIC(12,2)** (TASK-AS-021) |
+| total_price | FLOAT | NOT NULL | Thành tiền — **TODO: → NUMERIC(12,2)** |
+
+**Indexes:**
+- `idx_bill_item_bill` on `bill_id` (TASK-AS-025)
 
 **Relationships:**
 - `bill` → Bill (many-to-one)
@@ -251,12 +265,12 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 | id | INTEGER | PK, AUTOINCREMENT, INDEX | Primary key |
 | payment_id | VARCHAR(20) | UNIQUE, NOT NULL, INDEX | ID thanh toán (PAY... format) |
 | bill_id | INTEGER | FK → bills.id, NOT NULL | Hóa đơn |
-| amount | FLOAT | NOT NULL | Số tiền |
-| payment_method | VARCHAR(50) | NOT NULL | Phương thức thanh toán |
-| payment_date | DATETIME | NOT NULL | Ngày thanh toán |
+| amount | FLOAT | NOT NULL | Số tiền — **TODO: → NUMERIC(12,2)** (TASK-AS-021) |
+| payment_method | VARCHAR(50) | NOT NULL | `cash`, `card`, `insurance`, `bank_transfer`, `check` — **TODO: → ENUM** (TASK-AS-022) |
+| payment_date | TIMESTAMPTZ | NOT NULL | Ngày thanh toán (TASK-AS-023) |
 | reference_number | VARCHAR(100) | NULLABLE | Số tham chiếu |
-| notes | TEXT | NULLABLE | Ghi chú |
-| created_at | DATETIME | DEFAULT NOW() | Ngày tạo |
+| notes | TEXT | NULLABLE | Ghi chú (Pydantic max_length=1000) |
+| created_at | TIMESTAMPTZ | DEFAULT NOW() | Ngày tạo |
 
 **Indexes:**
 - `idx_payment_date` on `payment_date`
@@ -275,13 +289,13 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 | bill_id | INTEGER | FK → bills.id, NOT NULL | Hóa đơn |
 | insurance_provider | VARCHAR(100) | NOT NULL | Nhà bảo hiểm |
 | insurance_number | VARCHAR(50) | NOT NULL | Số bảo hiểm |
-| claim_amount | FLOAT | NOT NULL | Số tiền yêu cầu |
-| covered_amount | FLOAT | NOT NULL | Số tiền được chi trả |
-| patient_responsibility | FLOAT | NOT NULL | Bệnh nhân tự trả |
-| status | VARCHAR(20) | DEFAULT 'pending' | Trạng thái claim |
+| claim_amount | FLOAT | NOT NULL | Số tiền yêu cầu — **TODO: → NUMERIC(12,2)** (TASK-AS-021) |
+| covered_amount | FLOAT | NOT NULL | Số tiền được chi trả — **TODO: → NUMERIC(12,2)** |
+| patient_responsibility | FLOAT | NOT NULL | Bệnh nhân tự trả — **TODO: → NUMERIC(12,2)** |
+| status | VARCHAR(20) | DEFAULT 'pending' | Trạng thái claim — **TODO: → ENUM** (TASK-AS-022) |
 | claim_number | VARCHAR(50) | NULLABLE | Số claim |
-| submitted_at | DATETIME | DEFAULT NOW() | Ngày nộp |
-| processed_at | DATETIME | NULLABLE | Ngày xử lý |
+| submitted_at | TIMESTAMPTZ | DEFAULT NOW() | Ngày nộp |
+| processed_at | TIMESTAMPTZ | NULLABLE | Ngày xử lý |
 
 **Indexes:**
 - `idx_claim_status` on `status`
@@ -298,20 +312,49 @@ Tài liệu mô tả toàn bộ database schema. Hệ thống dùng SQLite cho d
 |--------|------|-------------|-------------|
 | id | INTEGER | PK, AUTOINCREMENT, INDEX | Primary key |
 | user_id | INTEGER | FK → users.id, NULLABLE | User thực hiện |
-| action | VARCHAR(50) | NOT NULL | Hành động (CREATE, UPDATE, DELETE, LOGIN, etc.) |
+| action | VARCHAR(50) | NOT NULL | Hành động (CREATE, UPDATE, DELETE, LOGIN, etc.) — **TODO: → ENUM** (TASK-AS-022) |
 | table_name | VARCHAR(50) | NOT NULL | Bảng bị tác động |
 | record_id | INTEGER | NOT NULL | ID record bị tác động |
-| old_values | TEXT | NULLABLE | Giá trị cũ (JSON) |
-| new_values | TEXT | NULLABLE | Giá trị mới (JSON) |
+| old_values | TEXT | NULLABLE | Giá trị cũ — **TODO: → JSONB** (TASK-AS-024) |
+| new_values | TEXT | NULLABLE | Giá trị mới — **TODO: → JSONB** (TASK-AS-024) |
 | ip_address | VARCHAR(45) | NULLABLE | IP |
 | user_agent | TEXT | NULLABLE | User agent |
-| created_at | DATETIME | DEFAULT NOW() | Thời gian |
+| created_at | TIMESTAMPTZ | DEFAULT NOW() | Thời gian |
 
 **Indexes:**
 - `idx_audit_user` on `user_id`
 - `idx_audit_action` on `action`
 - `idx_audit_table` on `table_name`
 - `idx_audit_created` on `created_at`
+
+---
+
+### 12. `medical_records`
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | INTEGER | PK, AUTOINCREMENT, INDEX | Primary key |
+| patient_id | INTEGER | FK → patients.id, NOT NULL, INDEX | Bệnh nhân (TASK-AS-025) |
+| doctor_id | INTEGER | FK → doctors.id, NOT NULL, INDEX | Bác sĩ khám (TASK-AS-025) |
+| diagnosis | VARCHAR(255) | NOT NULL | Chẩn đoán |
+| prescription_notes | TEXT | NULLABLE | Đơn thuốc (Pydantic max_length=2000) |
+| visit_date | DATE | NOT NULL | Ngày khám |
+| chief_complaint | TEXT | NULLABLE | Triệu chứng chính (Pydantic max_length=2000) |
+| treatment_plan | TEXT | NULLABLE | Kế hoạch điều trị (Pydantic max_length=2000) |
+| notes | TEXT | NULLABLE | Ghi chú (Pydantic max_length=2000) |
+| created_by | INTEGER | FK → users.id, NULLABLE | Người tạo record |
+| created_at | TIMESTAMPTZ | DEFAULT NOW() | Ngày tạo |
+| updated_at | TIMESTAMPTZ | ON UPDATE NOW() | Ngày cập nhật |
+
+**Indexes:**
+- `idx_medical_record_patient` on `patient_id` (TASK-AS-025)
+- `idx_medical_record_doctor` on `doctor_id` (TASK-AS-025)
+- `idx_medical_record_visit_date` on `visit_date` (TASK-AS-025)
+
+**Relationships:**
+- `patient` → Patient (many-to-one)
+- `doctor` → Doctor (many-to-one)
+- `created_by_user` → User (many-to-one)
 
 ---
 

@@ -7,8 +7,6 @@ from backend.routers import (
     patients, doctors, appointments, billing, auth, dashboard,
     public_booking, queue, medical_records
 )
-from backend.models import Base
-from backend.core.database import engine
 from backend.core.config import settings, _is_dev_key
 from backend.core.rate_limiter import RateLimitMiddleware
 
@@ -43,8 +41,10 @@ async def lifespan(app: FastAPI):
                     key_name,
                 )
 
-    # Create database tables
-    Base.metadata.create_all(bind=engine)
+    # Schema is managed by Alembic — run `alembic upgrade head` on the host or
+    # via the container entrypoint (see docker-compose.dev.yml). We intentionally
+    # do NOT call Base.metadata.create_all() because it bypasses migration history
+    # and would mask drift between models and the live schema.
 
     yield
 

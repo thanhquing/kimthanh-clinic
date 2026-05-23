@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
@@ -8,56 +7,28 @@ import { AnimatedStatsCard } from '@/components/charts/AnimatedStatsCard';
 import { AnimatedLineChart } from '@/components/charts/AnimatedLineChart';
 import { AnimatedBarChart } from '@/components/charts/AnimatedBarChart';
 import { AnimatedPieChart } from '@/components/charts/AnimatedPieChart';
-import { dashboardAPI, analyticsAPI } from '@/lib/api';
-import { DashboardStats } from '@/types/api';
+import {
+  useAgeDistribution,
+  useDashboardStats,
+  useDepartmentDistribution,
+  useGenderDistribution,
+  usePatientGrowth,
+  useRevenueTrends,
+} from '@/hooks/use-dashboard';
 import { useLanguage } from '@/hooks/use-language';
-import { cn } from '@/lib/utils';
 
 export default function DashboardPage() {
   const { t } = useLanguage();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const { data: stats, isPending: statsPending, isError: statsError } = useDashboardStats();
+  const { data: patientGrowth } = usePatientGrowth();
+  const { data: revenueTrends } = useRevenueTrends();
+  const { data: departmentDistribution } = useDepartmentDistribution();
+  const { data: genderDistribution } = useGenderDistribution();
+  const { data: ageGroupDistribution } = useAgeDistribution();
+  const analyticsReady =
+    !!patientGrowth && !!revenueTrends && !!departmentDistribution && !!genderDistribution && !!ageGroupDistribution;
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        
-        // Fetch dashboard stats
-        const statsData = await dashboardAPI.getStatsDev();
-        setStats(statsData);
-        
-        // Fetch analytics data
-        const [patientGrowth, revenueTrends, departmentDistribution, genderDistribution, ageGroupDistribution] = await Promise.all([
-          analyticsAPI.getPatientGrowth(),
-          analyticsAPI.getRevenueTrends(),
-          analyticsAPI.getDepartmentDistribution(),
-          analyticsAPI.getGenderDistribution(),
-          analyticsAPI.getAgeGroupDistribution()
-        ]);
-        
-        setAnalyticsData({
-          patientGrowth,
-          revenueTrends,
-          departmentDistribution,
-          genderDistribution,
-          ageGroupDistribution
-        });
-      } catch (err: any) {
-        console.error('Failed to fetch dashboard data:', err);
-        setError('Failed to load dashboard data');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  if (isLoading) {
+  if (statsPending) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center space-y-4">
@@ -68,7 +39,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (error) {
+  if (statsError) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center space-y-4">
@@ -79,7 +50,7 @@ export default function DashboardPage() {
           </div>
           <div>
             <h3 className="text-lg font-semibold text-gray-900">{t('dashboard.errorLoading')}</h3>
-            <p className="text-gray-600">{error}</p>
+            <p className="text-gray-600">{t('common.tryAgain')}</p>
           </div>
           <Button onClick={() => window.location.reload()}>
             {t('dashboard.tryAgain')}
@@ -173,42 +144,40 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Main Charts Section */}
-      {analyticsData && (
+      {analyticsReady && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <AnimatedLineChart
               title={t('dashboard.patientGrowth')}
               description={t('dashboard.patientGrowthDesc')}
-              data={analyticsData.patientGrowth}
+              data={patientGrowth!}
               height={300}
             />
             <AnimatedLineChart
               title={t('dashboard.revenueTrends')}
               description={t('dashboard.revenueTrendsDesc')}
-              data={analyticsData.revenueTrends}
+              data={revenueTrends!}
               height={300}
             />
           </div>
 
-          {/* Additional Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <AnimatedPieChart
               title={t('dashboard.departmentDistribution')}
               description={t('dashboard.departmentDistributionDesc')}
-              data={analyticsData.departmentDistribution}
+              data={departmentDistribution!.map((d) => ({ ...d, color: d.color ?? '#94a3b8' }))}
               height={250}
             />
             <AnimatedPieChart
               title={t('dashboard.genderDistribution')}
               description={t('dashboard.genderDistributionDesc')}
-              data={analyticsData.genderDistribution}
+              data={genderDistribution!.map((d) => ({ ...d, color: d.color ?? '#94a3b8' }))}
               height={250}
             />
             <AnimatedBarChart
               title={t('dashboard.ageGroupDistribution')}
               description={t('dashboard.ageGroupDistributionDesc')}
-              data={analyticsData.ageGroupDistribution}
+              data={ageGroupDistribution!.map((d) => ({ ...d, color: d.color ?? '#94a3b8' }))}
               height={250}
             />
           </div>

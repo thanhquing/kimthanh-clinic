@@ -152,3 +152,11 @@ Các API phục vụ luồng khám thực tế và quản lý B2B Leads:
 3. **Màn hình gọi số (Smart Room Screen):** Triển khai giao diện màn hình TV/Tablet hiển thị danh sách 5-10 số chờ theo từng phòng khám.
 4. **Quản lý Quầy thuốc (One-stop Pharmacy):** Hoàn thiện chức năng kê đơn từ bác sĩ và màn hình nhận/thanh toán thuốc cho dược sĩ.
 5. **Landing Page B2B:** Xây dựng trang đích marketing (giới thiệu phần mềm) có form đăng ký `/public/demo-requests` dành cho các chủ phòng khám khác muốn mua giải pháp.
+
+---
+
+## 💰 6. Định hướng Thương mại hóa
+
+Chiến lược biến sản phẩm này thành SaaS B2B có dòng tiền bền vững (Cloud subscription + Self-host license + Usage add-ons + Marketplace) được tách thành tài liệu riêng:
+
+➡️ **Xem [docs/monetization-plan.md](monetization-plan.md)** — pricing, ICP, roadmap 4 giai đoạn, và các thay đổi kiến trúc cần có (multi-tenancy, billing, feature flags, license server).

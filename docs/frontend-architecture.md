@@ -279,40 +279,67 @@ Tất cả UI primitives trong `components/ui/`:
 
 ## 6. Data Fetching Pattern
 
-### Custom Hooks Layer
+**Tất cả server state phải đi qua React Query** — không có `useEffect + fetch` loops, không có raw `axios` calls trong components/pages. Tham khảo [components/providers/query-provider.tsx](../frontend/src/components/providers/query-provider.tsx) cho QueryClient defaults (`staleTime: 30s`, `gcTime: 5min`, `retry: 1`, global mutation `onError → toast.error`, DevTools tự bật trong dev).
 
-Tất cả API calls được thực hiện qua custom hooks:
+### Layers
 
 ```
+lib/
+├── api.ts              # Axios instance + low-level API clients (transport only)
+├── query-keys.ts       # Centralized hierarchical key factory (`qk.patients.list(params)`, …)
 hooks/
-├── use-auth.ts       # login(), logout(), register(), getCurrentUser()
-├── use-doctors.ts    # useDoctors(), useDoctor(), createDoctor(), updateDoctor(), deleteDoctor()
-└── use-patients.ts   # usePatients(), usePatient(), createPatient(), updatePatient(), deletePatient()
+├── use-resource.ts     # Generic `createResourceHooks(api, qk.<resource>)` — useList/useDetail/useCreate/useUpdate/useDelete
+├── use-patients.ts     # Resource hook for patients (built on use-resource)
+├── use-doctors.ts      # Resource hook for doctors
+├── use-appointments.ts # Resource hook for appointments
+├── use-bills.ts        # Resource hook for bills
+├── use-inventory.ts    # Resource hook for inventory
+├── use-records.ts      # Custom (records are nested under patient)
+├── use-dashboard.ts    # Read-only queries for stats + analytics
+├── use-queue.ts        # Queue room display + call-next / no-show mutations
+├── use-booking.ts      # Public booking flow
+└── use-auth.ts         # Auth state (client state, NOT React Query)
 ```
 
-### Pattern Example
+### Adding a new resource
+
+1. Add the endpoint group to [lib/api.ts](../frontend/src/lib/api.ts).
+2. Register query keys in [lib/query-keys.ts](../frontend/src/lib/query-keys.ts) (`all`, `list(params)`, `detail(id)`).
+3. Create `hooks/use-<resource>.ts` with `createResourceHooks(<api>, qk.<resource>)`. Export `useList`, `useDetail`, `useCreate`, `useUpdate`, `useDelete`.
+4. Consumers call hooks directly and use the RQ-native shape (`data`, `isPending`, `mutate`, `mutateAsync`).
+
+### Pattern example
 
 ```typescript
 // hooks/use-patients.ts
-export function usePatients() {
-  return useQuery({
-    queryKey: ['patients'],
-    queryFn: () => api.get('/patients/').then(res => res.data),
-  });
-}
+import { patientsAPI } from '@/lib/api'
+import { qk } from '@/lib/query-keys'
+import { createResourceHooks } from './use-resource'
+import type { Patient, PatientCreate, PatientUpdate, PatientSearchParams } from '@/types/api'
 
-export function useCreatePatient() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (data: PatientCreate) => api.post('/patients/', data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['patients'] });
-      toast.success('Patient created successfully');
-    },
-  });
-}
+const hooks = createResourceHooks<Patient, Patient[], PatientSearchParams, PatientCreate, PatientUpdate>(
+  patientsAPI,
+  qk.patients,
+)
+
+export const usePatientList = hooks.useList
+export const usePatient = hooks.useDetail
+export const useCreatePatient = hooks.useCreate
+export const useUpdatePatient = hooks.useUpdate
+export const useDeletePatient = hooks.useDelete
 ```
+
+```tsx
+// In a component
+const { data: patients = [], isPending } = usePatientList()
+const createPatient = useCreatePatient()
+const updatePatient = useUpdatePatient()
+
+await createPatient.mutateAsync(formData)        // create
+await updatePatient.mutateAsync({ id, data })    // update
+```
+
+Cache invalidation is automatic: `useCreate/useUpdate/useDelete` invalidate `qk.<resource>.all` on success, and `useUpdate`/`useDelete` also invalidate the affected `detail(id)` entry.
 
 ---
 

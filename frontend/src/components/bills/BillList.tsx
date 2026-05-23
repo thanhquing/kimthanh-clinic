@@ -1,83 +1,64 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Table from "@/components/ui/table";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Bill, BillCreate, BillUpdate, Patient } from '@/types/api';
-import { billingAPI, patientsAPI } from '@/lib/api';
+import { Bill, BillCreate, BillUpdate } from '@/types/api';
+import {
+  useBillList,
+  useCreateBill,
+  useDeleteBill,
+  useUpdateBill,
+} from '@/hooks/use-bills';
+import { usePatientList } from '@/hooks/use-patients';
 import BillForm from '@/components/forms/BillForm';
 import toast from 'react-hot-toast';
 import { useLanguage } from '@/hooks/use-language';
 
 interface BillListProps {
   bills?: Bill[];
-  onBillsChange?: () => void;
 }
 
-export default function BillList({ bills: initialBills, onBillsChange }: BillListProps) {
+export default function BillList({ bills: initialBills }: BillListProps) {
   const { t } = useLanguage();
-  const [bills, setBills] = useState<Bill[]>(initialBills || []);
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const listQuery = useBillList(undefined, { enabled: !initialBills });
+  const bills = initialBills ?? listQuery.data ?? [];
+  const loading = !initialBills && listQuery.isPending;
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [billsData, patientsData] = await Promise.all([
-        billingAPI.getAll(),
-        patientsAPI.getAll()
-      ]);
-      setBills(billsData as Bill[]);
-      setPatients(patientsData);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('billing.msgLoadFailed')
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: patients = [] } = usePatientList();
+  const createBill = useCreateBill();
+  const updateBill = useUpdateBill();
+  const deleteBill = useDeleteBill();
 
   const handleCreateOrUpdate = async (billData: BillCreate | BillUpdate) => {
     try {
       if (editingBill) {
-        const updatedBill = await billingAPI.update(editingBill.id, billData as BillUpdate);
-        setBills(prev => prev.map(b => b.id === editingBill.id ? updatedBill as Bill : b));
+        await updateBill.mutateAsync({ id: editingBill.id, data: billData as BillUpdate });
         setShowEditForm(false);
         setEditingBill(null);
         toast.success(t('billing.msgUpdateSuccess'));
       } else {
-        const newBill = await billingAPI.create(billData as BillCreate);
-        setBills(prev => [...prev, newBill]);
+        await createBill.mutateAsync(billData as BillCreate);
         setShowAddForm(false);
         toast.success(t('billing.msgAddSuccess'));
       }
-      if (onBillsChange) onBillsChange();
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('billing.msgSaveFailed')
-      toast.error(message);
+    } catch {
+      // Provider onError handles toast.
     }
   };
 
   const handleDeleteBill = async (billId: string) => {
     if (!confirm(t('billing.msgConfirmDelete'))) return;
-    
     try {
-      await billingAPI.delete(billId);
-      setBills(prev => prev.filter(b => b.id !== billId));
+      await deleteBill.mutateAsync(billId);
       toast.success(t('billing.msgDeleteSuccess'));
-      if (onBillsChange) onBillsChange();
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('billing.msgDeleteFailed')
-      toast.error(message);
+    } catch {
+      // Provider onError handles toast.
     }
   };
 

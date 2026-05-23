@@ -16,7 +16,7 @@ class PatientBase(BaseModel):
     date_of_birth: date
     gender: GenderEnum
     blood_group: Optional[str] = Field(None, max_length=5)
-    address: str = Field(..., min_length=1)
+    address: str = Field(..., min_length=1, max_length=500)
     phone: str = Field(..., min_length=7, max_length=20)
     email: Optional[EmailStr] = None
     emergency_contact_name: Optional[str] = Field(None, max_length=100)
@@ -24,8 +24,8 @@ class PatientBase(BaseModel):
     emergency_contact_relationship: Optional[str] = Field(None, max_length=50)
     insurance_provider: Optional[str] = Field(None, max_length=100)
     insurance_number: Optional[str] = Field(None, max_length=50)
-    allergies: Optional[str] = None
-    medical_history: Optional[str] = None
+    allergies: Optional[str] = Field(None, max_length=2000)
+    medical_history: Optional[str] = Field(None, max_length=2000)
 
     @field_validator('phone', 'emergency_contact_phone')
     @classmethod
@@ -43,7 +43,7 @@ class PatientUpdate(BaseModel):
     date_of_birth: Optional[date] = None
     gender: Optional[GenderEnum] = None
     blood_group: Optional[str] = Field(None, max_length=5)
-    address: Optional[str] = Field(None, min_length=1)
+    address: Optional[str] = Field(None, min_length=1, max_length=500)
     phone: Optional[str] = Field(None, min_length=7, max_length=20)
     email: Optional[EmailStr] = None
     emergency_contact_name: Optional[str] = Field(None, max_length=100)
@@ -51,8 +51,8 @@ class PatientUpdate(BaseModel):
     emergency_contact_relationship: Optional[str] = Field(None, max_length=50)
     insurance_provider: Optional[str] = Field(None, max_length=100)
     insurance_number: Optional[str] = Field(None, max_length=50)
-    allergies: Optional[str] = None
-    medical_history: Optional[str] = None
+    allergies: Optional[str] = Field(None, max_length=2000)
+    medical_history: Optional[str] = Field(None, max_length=2000)
 
 class Patient(PatientBase):
     id: int
@@ -64,7 +64,7 @@ class Patient(PatientBase):
 
 class PatientDocumentBase(BaseModel):
     document_type: str = Field(..., min_length=1, max_length=50)
-    description: Optional[str] = None
+    description: Optional[str] = Field(None, max_length=1000)
 
 class PatientDocumentCreate(PatientDocumentBase):
     pass

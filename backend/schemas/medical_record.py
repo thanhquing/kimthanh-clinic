@@ -1,16 +1,16 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import date, datetime
 
 class MedicalRecordBase(BaseModel):
     patient_id: int
     doctor_id: int
-    diagnosis: str
-    prescription_notes: Optional[str] = None
+    diagnosis: str = Field(..., min_length=1, max_length=255)
+    prescription_notes: Optional[str] = Field(None, max_length=2000)
     visit_date: date
-    chief_complaint: Optional[str] = None
-    treatment_plan: Optional[str] = None
-    notes: Optional[str] = None
+    chief_complaint: Optional[str] = Field(None, max_length=2000)
+    treatment_plan: Optional[str] = Field(None, max_length=2000)
+    notes: Optional[str] = Field(None, max_length=2000)
 
 class MedicalRecordCreate(MedicalRecordBase):
     pass

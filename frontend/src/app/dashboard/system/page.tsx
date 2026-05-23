@@ -15,21 +15,10 @@ export default function SystemPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'system' | 'settings'>('system');
 
-  const systemStatus = [
-    { name: 'Database', status: 'online', color: 'green' },
-    { name: 'API Server', status: 'healthy', color: 'green' },
-    { name: 'Storage', status: '75% used', color: 'yellow' },
-    { name: 'Backup', status: '2h ago', color: 'green' },
-    { name: 'Response Time', status: '45ms', color: 'green' },
-    { name: 'Uptime', status: '99.9%', color: 'green' }
-  ];
-
-  const performanceMetrics = [
-    { name: 'Active Sessions', value: '1,247', change: '+12%' },
-    { name: 'Data Sync', value: 'Real-time', change: '✓' },
-    { name: 'Memory Usage', value: '68%', change: '-5%' },
-    { name: 'CPU Load', value: '42%', change: '+3%' }
-  ];
+  // System status and performance metrics will be wired to a real observability
+  // endpoint (see TASK-AS-016). Empty until then — do not render fake values.
+  const systemStatus: { name: string; status: string; color: 'green' | 'yellow' | 'red' }[] = [];
+  const performanceMetrics: { name: string; value: string; change: string }[] = [];
 
   const handleSaveSettings = async () => {
     setIsLoading(true);
@@ -79,6 +68,9 @@ export default function SystemPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {systemStatus.length === 0 && (
+                <p className="text-sm text-muted-foreground py-2">{t('system.notAvailable') || 'No live system metrics yet.'}</p>
+              )}
               <div className="space-y-4">
                 {systemStatus.map((item, index) => (
                   <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
@@ -112,6 +104,9 @@ export default function SystemPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {performanceMetrics.length === 0 && (
+                <p className="text-sm text-muted-foreground py-2">{t('system.notAvailable') || 'No live performance metrics yet.'}</p>
+              )}
               <div className="space-y-4">
                 {performanceMetrics.map((metric, index) => (
                   <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">

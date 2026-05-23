@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { billingAPI } from "@/lib/api";
+import { useCreateBill } from "@/hooks/use-bills";
 import { Card } from "@/components/ui/card";
 import { Patient, BillCreate, BillItemCreate } from '@/types/api';
 
 export default function BillForm({ onBillAdded, patients }: { onBillAdded?: () => void; patients: Patient[] }) {
+  const createBill = useCreateBill();
   const [form, setForm] = useState({
     patient_id: "",
     subtotal: 0,
@@ -44,7 +45,7 @@ export default function BillForm({ onBillAdded, patients }: { onBillAdded?: () =
       notes: form.notes || undefined,
       bill_items: [billItem],
     };
-    await billingAPI.create(billData);
+    await createBill.mutateAsync(billData);
     setForm({
       patient_id: "",
       subtotal: 0,

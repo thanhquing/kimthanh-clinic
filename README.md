@@ -41,56 +41,57 @@ It has all the core modules you need to run a hospital.
 
 ## 🚀 Quick Start
 
-**Requirements**: Node.js 18+, Python 3.10+, Git, Docker (optional)
+**Requirements**: Docker + Docker Compose. (For non-Docker dev: Node.js 18+, Python 3.10+, a running PostgreSQL 16.)
 
 ```bash
-# Clone the repo
 git clone https://github.com/thanhquing/kimthanh-clinic.git
 cd kimthanh-clinic
-
-# Create environment file
-cp backend/.env.example .env
+cp backend/.env.example .env   # optional — sane dev defaults exist
 ```
 
-### Option 1: Without Docker
+### Option 1: With Docker (recommended)
+
+```bash
+docker compose -f docker-compose.dev.yml up --build
+```
+
+This brings up PostgreSQL 16, Redis 7, the FastAPI backend, and the Next.js frontend. Code changes are **hot-reloaded** on both sides. The backend container's entrypoint ([scripts/dev-entrypoint.sh](scripts/dev-entrypoint.sh)) bootstraps the schema and runs Alembic automatically — **no manual migration step needed**.
+
+To reset the DB (loses data):
+
+```bash
+docker compose -f docker-compose.dev.yml down -v
+docker compose -f docker-compose.dev.yml up
+```
+
+See [docs/docker-review.md](docs/docker-review.md) for full container startup flow.
+
+### Option 2: Without Docker (local dev)
+
+You must point `DATABASE_URL` at a **PostgreSQL** instance — SQLite is not supported.
 
 ```bash
 # ---- Terminal 1: Backend ----
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+export DATABASE_URL=postgresql://kimthanh_dev:kimthanh_dev@localhost:5432/kimthanh_dev
+alembic upgrade head
 uvicorn backend.main:app --reload --port 8000
 
 # ---- Terminal 2: Frontend ----
 cd frontend
+nvm use 18    # or any Node ≥ 18.17
 npm install
 npm run dev
 ```
 
-> **Note:** Frontend requires Node.js 18+. If you use nvm: `nvm use 18`
-
-### Option 2: With Docker (Dev)
+### When you change models
 
 ```bash
-docker compose -f docker-compose.dev.yml up --build
-```
-
-This starts PostgreSQL, Redis, backend, and frontend automatically.
-Code changes are **hot-reloaded** — edit files on your machine and both backend (uvicorn `--reload`) and frontend (Next.js dev server) will auto-update, no rebuild needed.
-
-### Database Migrations
-
-Whenever you pull new code with database changes, you need to run Alembic migrations to update your local database schema:
-
-**If using Docker:**
-```bash
-docker compose -f docker-compose.dev.yml exec backend alembic upgrade head
-```
-
-**If running locally (Option 1):**
-```bash
-# Ensure your venv is activated
-alembic upgrade head
+docker compose -f docker-compose.dev.yml exec backend \
+  alembic revision --autogenerate -m "your description"
+# Edit the generated file, then restart backend → entrypoint applies it.
 ```
 
 ### Access

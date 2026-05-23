@@ -1,94 +1,64 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import {
-  Users,
   Plus,
   Search,
   Filter,
   MoreHorizontal,
   Edit,
-  Trash2,
   Eye,
   UserCheck,
-  Monitor
+  Monitor,
 } from 'lucide-react'
-import { doctorsAPI } from '@/lib/api'
+import { useCreateDoctor, useDoctorList, useUpdateDoctor } from '@/hooks/use-doctors'
 import DoctorForm from '@/components/forms/DoctorForm'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { formatDate } from '@/lib/utils'
 import type { Doctor, DoctorCreate } from '@/types/api'
-import toast from 'react-hot-toast'
 import { useLanguage } from '@/hooks/use-language'
 
 export default function DoctorsPage() {
   const { t } = useLanguage()
-  const [doctors, setDoctors] = useState<Doctor[]>([])
-  const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
   const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null)
   const [showEditForm, setShowEditForm] = useState(false)
 
-  useEffect(() => {
-    fetchDoctors()
-  }, [])
-
-  const fetchDoctors = async () => {
-    try {
-      setLoading(true)
-      const data = await doctorsAPI.getAll()
-      setDoctors(data)
-    } catch (error) {
-      console.error('Failed to fetch doctors:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const { data: doctors = [], isPending: loading } = useDoctorList()
+  const createDoctor = useCreateDoctor()
+  const updateDoctor = useUpdateDoctor()
 
   const openAddForm = () => setShowAddForm(true)
   const openEditForm = (doctor: Doctor) => { setEditingDoctor(doctor); setShowEditForm(true) }
 
   const handleCreateOrUpdate = async (data: DoctorCreate | Partial<DoctorCreate>) => {
-    try {
-      if (editingDoctor) {
-        const updated = await doctorsAPI.update(editingDoctor.id, data)
-        setDoctors(prev => prev.map(d => d.id === editingDoctor.id ? updated : d))
-        setShowEditForm(false)
-        setEditingDoctor(null)
-      } else {
-        const created = await doctorsAPI.create(data as DoctorCreate)
-        setDoctors(prev => [created, ...prev])
-        setShowAddForm(false)
-      }
-    } catch (e) {
-      console.error(e)
+    if (editingDoctor) {
+      await updateDoctor.mutateAsync({ id: editingDoctor.id, data })
+      setShowEditForm(false)
+      setEditingDoctor(null)
+    } else {
+      await createDoctor.mutateAsync(data as DoctorCreate)
+      setShowAddForm(false)
     }
   }
 
-  const filteredDoctors = doctors.filter(doctor =>
-    doctor?.first_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctor?.last_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctor.specialization.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctor.email.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredDoctors = useMemo(
+    () =>
+      doctors.filter((doctor) => {
+        const q = searchTerm.toLowerCase()
+        return (
+          doctor?.first_name?.toLowerCase().includes(q) ||
+          doctor?.last_name?.toLowerCase().includes(q) ||
+          doctor.specialization.toLowerCase().includes(q) ||
+          doctor.email.toLowerCase().includes(q)
+        )
+      }),
+    [doctors, searchTerm],
   )
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
-        return 'bg-green-100 text-green-800';
-      case 'inactive':
-        return 'bg-red-100 text-red-800';
-      case 'on_leave':
-        return 'bg-yellow-100 text-yellow-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  }
 
   if (loading) {
     return (

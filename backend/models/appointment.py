@@ -20,7 +20,7 @@ class Appointment(Base):
     appointment_id = Column(String(20), unique=True, index=True, nullable=False)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
     doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=False)
-    scheduled_datetime = Column(DateTime, nullable=False)
+    scheduled_datetime = Column(DateTime(timezone=True), nullable=False)
     duration_minutes = Column(Integer, default=30)
     reason = Column(Text, nullable=False)
     status = Column(Enum(AppointmentStatusEnum), default=AppointmentStatusEnum.SCHEDULED)
@@ -48,4 +48,5 @@ class Appointment(Base):
         Index('idx_appointment_status', 'status'),
         Index('idx_appointment_patient', 'patient_id'),
         Index('idx_appointment_doctor', 'doctor_id'),
-    ) 
+        Index('idx_appointment_created_by', 'created_by'),
+    )

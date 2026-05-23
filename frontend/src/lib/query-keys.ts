@@ -1,0 +1,58 @@
+/**
+ * Centralized React Query key factories.
+ *
+ * Keep keys hierarchical so a single `queryClient.invalidateQueries({ queryKey: qk.patients.all })`
+ * can wipe every patient-related cache entry (list + details).
+ */
+export const qk = {
+  auth: {
+    me: ['auth', 'me'] as const,
+  },
+  patients: {
+    all: ['patients'] as const,
+    list: (params?: Record<string, unknown>) => ['patients', 'list', params ?? {}] as const,
+    detail: (id: string | number) => ['patients', 'detail', String(id)] as const,
+  },
+  doctors: {
+    all: ['doctors'] as const,
+    list: (params?: Record<string, unknown>) => ['doctors', 'list', params ?? {}] as const,
+    detail: (id: string | number) => ['doctors', 'detail', String(id)] as const,
+  },
+  appointments: {
+    all: ['appointments'] as const,
+    list: (params?: Record<string, unknown>) => ['appointments', 'list', params ?? {}] as const,
+    detail: (id: string | number) => ['appointments', 'detail', String(id)] as const,
+  },
+  bills: {
+    all: ['bills'] as const,
+    list: (params?: Record<string, unknown>) => ['bills', 'list', params ?? {}] as const,
+    detail: (id: string | number) => ['bills', 'detail', String(id)] as const,
+  },
+  inventory: {
+    all: ['inventory'] as const,
+    list: (params?: Record<string, unknown>) => ['inventory', 'list', params ?? {}] as const,
+    detail: (id: string | number) => ['inventory', 'detail', String(id)] as const,
+  },
+  records: {
+    all: ['records'] as const,
+    byPatient: (patientId: string | number) => ['records', 'patient', String(patientId)] as const,
+  },
+  dashboard: {
+    stats: ['dashboard', 'stats'] as const,
+    analytics: {
+      patientGrowth: ['dashboard', 'analytics', 'patient-growth'] as const,
+      revenueTrends: ['dashboard', 'analytics', 'revenue-trends'] as const,
+      departmentDistribution: ['dashboard', 'analytics', 'department-distribution'] as const,
+      genderDistribution: ['dashboard', 'analytics', 'gender-distribution'] as const,
+      ageDistribution: ['dashboard', 'analytics', 'age-distribution'] as const,
+    },
+  },
+  queue: {
+    roomDisplay: (doctorId: string | number) => ['queue', 'room-display', String(doctorId)] as const,
+  },
+  booking: {
+    specializations: ['booking', 'specializations'] as const,
+    doctors: (specialization?: string) => ['booking', 'doctors', specialization ?? ''] as const,
+    slots: (doctorId: string, date: string) => ['booking', 'slots', doctorId, date] as const,
+  },
+} as const

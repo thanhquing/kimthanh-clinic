@@ -30,6 +30,7 @@ class Patient(Base):
     insurance_number = Column(String(50))
     allergies = Column(Text)
     medical_history = Column(Text)
+    is_active = Column(Boolean, nullable=False, server_default="1", default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     

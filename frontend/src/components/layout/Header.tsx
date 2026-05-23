@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useLanguage } from '@/hooks/use-language';
 import { Button } from '@/components/ui/button';
-import { NotificationSystem } from '@/components/ui/NotificationSystem';
+import { NotificationSystem, Notification } from '@/components/ui/NotificationSystem';
 import { cn } from '@/lib/utils';
 
 interface Crumb { label: string; href?: string; }
@@ -16,54 +16,18 @@ interface HeaderProps {
   actions?: React.ReactNode;
 }
 
-// Sample notifications for demo
-const sampleNotifications = [
-  {
-    id: '1',
-    type: 'success' as const,
-    title: 'Patient Registration',
-    message: 'Sarah Johnson has been successfully registered.',
-    timestamp: new Date(Date.now() - 2 * 60 * 1000), // 2 minutes ago
-    read: false
-  },
-  {
-    id: '2',
-    type: 'info' as const,
-    title: 'Appointment Scheduled',
-    message: 'New appointment scheduled with Dr. Smith for tomorrow.',
-    timestamp: new Date(Date.now() - 15 * 60 * 1000), // 15 minutes ago
-    read: false
-  },
-  {
-    id: '3',
-    type: 'warning' as const,
-    title: 'Inventory Alert',
-    message: 'Low stock alert for medication XR-45.',
-    timestamp: new Date(Date.now() - 60 * 60 * 1000), // 1 hour ago
-    read: true
-  },
-  {
-    id: '4',
-    type: 'error' as const,
-    title: 'System Update',
-    message: 'Scheduled maintenance in 30 minutes.',
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
-    read: true
-  }
-];
-
 export function Header({ title, subtitle, breadcrumbs = [], actions }: HeaderProps) {
   const { user } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState(sampleNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
-  const handleNotificationClick = (notification: any) => {
-    console.log('Notification clicked:', notification);
+  const handleNotificationClick = (_notification: Notification) => {
+    // No-op until a real notifications backend exists (see TASK-AS-015).
   };
 
   const handleMarkAsRead = (id: string) => {
-    setNotifications(prev => 
+    setNotifications(prev =>
       prev.map(n => n.id === id ? { ...n, read: true } : n)
     );
   };

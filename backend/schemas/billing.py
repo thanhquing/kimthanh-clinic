@@ -13,7 +13,7 @@ class PaymentStatusEnum(str, Enum):
 
 class BillItemBase(BaseModel):
     item_name: str = Field(..., min_length=1, max_length=100)
-    description: Optional[str] = None
+    description: Optional[str] = Field(None, max_length=1000)
     quantity: int = Field(1, ge=1)
     unit_price: float = Field(..., ge=0)
     total_price: float = Field(..., ge=0)
@@ -40,7 +40,7 @@ class BillBase(BaseModel):
     tax_amount: float = Field(0.0, ge=0)
     discount_amount: float = Field(0.0, ge=0)
     total_amount: float = Field(..., ge=0)
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=2000)
 
     @field_validator('due_date')
     @classmethod
@@ -78,7 +78,7 @@ class BillUpdate(BaseModel):
     tax_amount: Optional[float] = Field(None, ge=0)
     discount_amount: Optional[float] = Field(None, ge=0)
     total_amount: Optional[float] = Field(None, ge=0)
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=2000)
 
 
 class Bill(BillBase):
@@ -102,7 +102,7 @@ class PaymentBase(BaseModel):
     )
     payment_date: datetime
     reference_number: Optional[str] = Field(None, max_length=100)
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=1000)
 
 
 class PaymentCreate(PaymentBase):

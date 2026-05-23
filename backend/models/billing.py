@@ -18,8 +18,8 @@ class Bill(Base):
     bill_id = Column(String(20), unique=True, index=True, nullable=False)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
     appointment_id = Column(Integer, ForeignKey("appointments.id"))
-    bill_date = Column(DateTime, nullable=False)
-    due_date = Column(DateTime, nullable=False)
+    bill_date = Column(DateTime(timezone=True), nullable=False)
+    due_date = Column(DateTime(timezone=True), nullable=False)
     subtotal = Column(Float, nullable=False)
     tax_amount = Column(Float, default=0.0)
     discount_amount = Column(Float, default=0.0)
@@ -41,19 +41,20 @@ class Bill(Base):
         Index('idx_bill_date', 'bill_date'),
         Index('idx_bill_status', 'payment_status'),
         Index('idx_bill_patient', 'patient_id'),
+        Index('idx_bill_appointment', 'appointment_id'),
     )
 
 
 class BillItem(Base):
     __tablename__ = "bill_items"
     id = Column(Integer, primary_key=True, index=True)
-    bill_id = Column(Integer, ForeignKey("bills.id"), nullable=False)
+    bill_id = Column(Integer, ForeignKey("bills.id"), nullable=False, index=True)
     item_name = Column(String(100), nullable=False)
     description = Column(Text)
     quantity = Column(Integer, default=1)
     unit_price = Column(Float, nullable=False)
     total_price = Column(Float, nullable=False)
-    
+
     # Relationships
     bill = relationship("Bill", back_populates="bill_items")
 
@@ -65,7 +66,7 @@ class Payment(Base):
     bill_id = Column(Integer, ForeignKey("bills.id"), nullable=False)
     amount = Column(Float, nullable=False)
     payment_method = Column(String(50), nullable=False)
-    payment_date = Column(DateTime, nullable=False)
+    payment_date = Column(DateTime(timezone=True), nullable=False)
     reference_number = Column(String(100))
     notes = Column(Text)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/use-language';
 
-interface Notification {
+export interface Notification {
   id: string;
   type: 'success' | 'warning' | 'error' | 'info';
   title: string;

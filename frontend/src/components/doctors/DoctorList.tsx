@@ -1,78 +1,62 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Doctor, DoctorCreate, DoctorUpdate } from '@/types/api';
-import { doctorsAPI } from '@/lib/api';
+import {
+  useCreateDoctor,
+  useDeleteDoctor,
+  useDoctorList,
+  useUpdateDoctor,
+} from '@/hooks/use-doctors';
 import DoctorForm from '@/components/forms/DoctorForm';
 import toast from 'react-hot-toast';
 import { useLanguage } from '@/hooks/use-language';
 
 interface DoctorListProps {
   doctors?: Doctor[];
-  onDoctorsChange?: () => void;
 }
 
-export default function DoctorList({ doctors: initialDoctors, onDoctorsChange }: DoctorListProps) {
+export default function DoctorList({ doctors: initialDoctors }: DoctorListProps) {
   const { t } = useLanguage();
-  const [doctors, setDoctors] = useState<Doctor[]>(initialDoctors || []);
-  const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
 
-  useEffect(() => {
-    if (!initialDoctors) {
-      fetchDoctors();
-    } else {
-      setDoctors(initialDoctors);
-    }
-  }, [initialDoctors]);
+  const listQuery = useDoctorList(undefined, { enabled: !initialDoctors });
+  const doctors = initialDoctors ?? listQuery.data ?? [];
+  const loading = !initialDoctors && listQuery.isPending;
 
-  const fetchDoctors = async () => {
-    try {
-      setLoading(true);
-      const data = await doctorsAPI.getAll();
-      setDoctors(data);
-    } catch (error: any) {
-      toast.error(error.message || t('doctors.msgLoadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const createDoctor = useCreateDoctor();
+  const updateDoctor = useUpdateDoctor();
+  const deleteDoctor = useDeleteDoctor();
 
   const handleCreateOrUpdate = async (doctorData: DoctorCreate | DoctorUpdate) => {
     try {
       if (editingDoctor) {
-        const updatedDoctor = await doctorsAPI.update(editingDoctor.id, doctorData as DoctorUpdate);
-        setDoctors(prev => prev.map(d => d.id === editingDoctor.id ? updatedDoctor : d));
+        await updateDoctor.mutateAsync({ id: editingDoctor.id, data: doctorData as DoctorUpdate });
         setShowEditForm(false);
         setEditingDoctor(null);
         toast.success(t('doctors.msgUpdateSuccess'));
       } else {
-        const newDoctor = await doctorsAPI.create(doctorData as DoctorCreate);
-        setDoctors(prev => [...prev, newDoctor]);
+        await createDoctor.mutateAsync(doctorData as DoctorCreate);
         setShowAddForm(false);
         toast.success(t('doctors.msgAddSuccess'));
       }
-      if (onDoctorsChange) onDoctorsChange();
-    } catch (error: any) {
-      toast.error(error.message || t('doctors.msgSaveFailed'));
+    } catch {
+      // Provider-level mutation onError already shows toast.
     }
   };
 
   const handleDeleteDoctor = async (doctorId: string) => {
     if (!confirm(t('doctors.msgConfirmDelete'))) return;
-    
     try {
-      await doctorsAPI.delete(doctorId);
-      setDoctors(prev => prev.filter(d => d.id !== doctorId));
+      await deleteDoctor.mutateAsync(doctorId);
       toast.success(t('doctors.msgDeleteSuccess'));
-      if (onDoctorsChange) onDoctorsChange();
-    } catch (error: any) {
-      toast.error(error.message || t('doctors.msgDeleteFailed'));
+    } catch {
+      // Provider-level handler shows toast.
     }
   };
 

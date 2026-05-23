@@ -1,33 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import InventoryForm from '@/components/inventory/InventoryForm';
-import InventoryList from '@/components/inventory/InventoryList';
-import { inventoryAPI } from '@/lib/api';
-import { InventoryItem } from '@/types/api';
+import { useInventoryList } from '@/hooks/use-inventory';
+import type { InventoryItem } from '@/types/api';
 import { useLanguage } from '@/hooks/use-language';
 
 export default function InventoryPage() {
   const { t } = useLanguage();
-  const [items, setItems] = useState<InventoryItem[]>([]);
   const [open, setOpen] = useState(false);
 
-  const loadItems = async () => {
-    try {
-      const res = await inventoryAPI.getAll();
-      // Support both paginated and array responses
-      setItems((res as any).items ?? (res as any));
-    } catch {
-      setItems([]);
-    }
-  };
-
-  useEffect(() => {
-    loadItems();
-  }, []);
+  const { data: rawItems } = useInventoryList();
+  // Support both paginated and array responses from the backend.
+  const items: InventoryItem[] = Array.isArray(rawItems)
+    ? rawItems
+    : ((rawItems as unknown as { items?: InventoryItem[] })?.items ?? []);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -44,7 +34,7 @@ export default function InventoryPage() {
             <DialogHeader>
               <DialogTitle>{t('inventory.addItemTitle')}</DialogTitle>
             </DialogHeader>
-            <InventoryForm onItemAdded={() => { setOpen(false); loadItems(); }} />
+            <InventoryForm onItemAdded={() => setOpen(false)} />
           </DialogContent>
         </Dialog>
       </div>

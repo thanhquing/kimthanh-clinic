@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { recordsAPI } from "@/lib/api";
+import { useCreateRecord } from "@/hooks/use-records";
 import { Card } from "@/components/ui/card";
-import { Patient, Doctor } from '@/types/api';
+import { Patient, Doctor, RecordCreate } from '@/types/api';
 import { useLanguage } from '@/hooks/use-language';
 
-export default function RecordForm({ onRecordAdded, patients = [], doctors = [], currentUserId = 1 }: { onRecordAdded?: () => void; patients?: Patient[]; doctors?: Doctor[]; currentUserId?: number }) {
+export default function RecordForm({ onRecordAdded, patients = [], doctors = [] }: { onRecordAdded?: () => void; patients?: Patient[]; doctors?: Doctor[] }) {
+  const createRecord = useCreateRecord();
   const { t } = useLanguage();
   const [form, setForm] = useState({
     patient_id: "",
@@ -29,9 +30,9 @@ export default function RecordForm({ onRecordAdded, patients = [], doctors = [],
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await recordsAPI.create(form);
+    await createRecord.mutateAsync(form as RecordCreate);
     setForm({ patient_id: "", doctor_id: "", visit_date: "", chief_complaint: "", diagnosis: "", treatment_plan: "", prescription_notes: "", notes: "" });
-    if (onRecordAdded) onRecordAdded();
+    onRecordAdded?.();
   };
 
   return (

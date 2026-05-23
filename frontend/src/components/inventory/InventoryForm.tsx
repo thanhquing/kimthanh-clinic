@@ -1,23 +1,25 @@
 import { Card } from "@/components/ui/card";
 import { useState } from "react";
-import { inventoryAPI } from "@/lib/api";
-import { InventoryItem } from '@/types/api';
+import { useCreateInventory } from "@/hooks/use-inventory";
 import { useLanguage } from '@/hooks/use-language';
+
+const EMPTY_FORM = {
+  name: "",
+  description: "",
+  category: "",
+  unit: "",
+  quantity: 0,
+  minimum_quantity: 0,
+  price: 0,
+  supplier: "",
+  location: "",
+  is_active: true,
+};
 
 export default function InventoryForm({ onItemAdded }: { onItemAdded?: () => void }) {
   const { t } = useLanguage();
-  const [form, setForm] = useState({
-    name: "",
-    description: "",
-    category: "",
-    unit: "",
-    quantity: 0,
-    minimum_quantity: 0,
-    price: 0,
-    supplier: "",
-    location: "",
-    is_active: true
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const createInventory = useCreateInventory();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
@@ -29,20 +31,9 @@ export default function InventoryForm({ onItemAdded }: { onItemAdded?: () => voi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await inventoryAPI.create(form);
-    setForm({
-      name: "",
-      description: "",
-      category: "",
-      unit: "",
-      quantity: 0,
-      minimum_quantity: 0,
-      price: 0,
-      supplier: "",
-      location: "",
-      is_active: true
-    });
-    if (onItemAdded) onItemAdded();
+    await createInventory.mutateAsync(form as never);
+    setForm(EMPTY_FORM);
+    onItemAdded?.();
   };
 
   return (
@@ -145,8 +136,8 @@ export default function InventoryForm({ onItemAdded }: { onItemAdded?: () => voi
             onChange={handleChange}
           />
         </div>
-        <button type="submit" className="mt-4 w-full flex items-center justify-center gap-2 text-lg">
-          <span>➕</span> {t('inventory.addItem')}
+        <button type="submit" disabled={createInventory.isPending} className="mt-4 w-full flex items-center justify-center gap-2 text-lg disabled:opacity-50">
+          <span>➕</span> {createInventory.isPending ? t('common.loading') : t('inventory.addItem')}
         </button>
       </form>
     </Card>

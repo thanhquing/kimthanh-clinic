@@ -11,7 +11,7 @@ class DoctorBase(BaseModel):
     license_number: str = Field(..., min_length=1, max_length=50)
     phone: str = Field(..., min_length=7, max_length=20)
     email: EmailStr
-    address: Optional[str] = None
+    address: Optional[str] = Field(None, max_length=500)
     consultation_fee: float = Field(0.0, ge=0)
 
     @field_validator('phone')
@@ -34,7 +34,7 @@ class DoctorUpdate(BaseModel):
     license_number: Optional[str] = Field(None, min_length=1, max_length=50)
     phone: Optional[str] = Field(None, min_length=7, max_length=20)
     email: Optional[EmailStr] = None
-    address: Optional[str] = None
+    address: Optional[str] = Field(None, max_length=500)
     consultation_fee: Optional[float] = Field(None, ge=0)
     is_active: Optional[bool] = None
 
