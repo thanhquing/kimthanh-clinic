@@ -205,6 +205,20 @@ export const bookingAPI = {
     axios.post(`${API_BASE_URL}/public/booking/create`, data).then((res) => res.data),
 }
 
+// Leads API (marketing landing contact form)
+export interface LeadCreate {
+  name: string
+  phone: string
+  email?: string
+  message?: string
+  source?: string
+}
+
+export const leadsAPI = {
+  create: (data: LeadCreate) =>
+    axios.post(`${API_BASE_URL}/public/leads`, data).then((res) => res.data),
+}
+
 // Medical Records API
 export const recordsAPI = {
   create: (data: RecordCreate) =>

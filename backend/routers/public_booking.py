@@ -29,6 +29,7 @@ from backend.schemas.public_booking import (
     PublicBookingCreate,
     PublicBookingResponse,
 )
+from backend.schemas.lead import LeadCreate, LeadResponse
 
 router = APIRouter(prefix="/public", tags=["Public Booking"])
 
@@ -333,3 +334,25 @@ async def create_booking(
         is_paid=is_paid,
         qr_code_base64=qr_code,
     )
+
+
+# ---------------------------------------------------------------------------
+# 6. POST /public/leads — Marketing lead form (landing page contact)
+# ---------------------------------------------------------------------------
+@router.post("/leads", response_model=LeadResponse, status_code=201)
+async def create_lead(payload: LeadCreate, db: Session = Depends(get_db)):
+    """Ghi nhận thông tin liên hệ từ form trên trang landing.
+
+    Public endpoint, không cần đăng nhập. Rate limit đã áp dụng ở middleware.
+    """
+    lead = models.Lead(
+        name=payload.name.strip(),
+        phone=payload.phone.strip(),
+        email=payload.email,
+        message=payload.message,
+        source=payload.source or "landing",
+    )
+    db.add(lead)
+    db.commit()
+    db.refresh(lead)
+    return lead
