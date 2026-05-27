@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#34C759",
+  themeColor: "#2563EB",
 }
 
 export default function RootLayout({
@@ -25,7 +25,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi" className="h-full">
-      <body className="h-full antialiased">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap"
+        />
+      </head>
+      <body className="h-full font-sans antialiased">
         <QueryProvider>
           <ThemeProvider>
             <LanguageProvider>
