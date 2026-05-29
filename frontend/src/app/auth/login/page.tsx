@@ -98,8 +98,8 @@ export default function LoginPage() {
       toast.success(t('login.resetEmailSent'));
       setShowForgot(false);
       forgotForm.reset();
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, t('login.failed')));
+    } catch {
+      toast.error(t('login.failed'));
     }
   });
 
@@ -170,7 +170,6 @@ export default function LoginPage() {
                     {t('login.forgotPassword')}
                   </TextButton>
                 </div>
-                <TurnstileWidget {...turnstileProps} />
                 <Button
                   type="submit"
                   variant="primary"
@@ -185,6 +184,7 @@ export default function LoginPage() {
                       ? `Thử lại sau ${cooldown}s`
                       : t('login.signIn')}
                 </Button>
+                <TurnstileWidget {...turnstileProps} />
               </form>
 
               {IS_DEV && (

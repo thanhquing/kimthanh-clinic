@@ -43,6 +43,7 @@ import type {
   AppointmentStatusEnum,
   PaymentIntentResponse,
   AppointmentLookupResponse,
+  AuditLog,
 } from '@/types'
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
@@ -129,6 +130,9 @@ export const authAPI = {
     apiClient
       .post('/auth/reset-password', { token, new_password: newPassword })
       .then((res) => res.data as null),
+
+  getAuditLogs: (params?: { limit?: number; offset?: number; action?: string; table_name?: string; user_id?: number }): Promise<AuditLog[]> =>
+    apiClient.get<AuditLog[]>('/auth/audit-logs', { params }).then((res) => res.data as AuditLog[]),
 }
 
 // ── Patients ─────────────────────────────────────────────────────────────────

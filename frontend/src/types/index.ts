@@ -100,6 +100,21 @@ export type PatientLookupResponse = components['schemas']['PatientLookupResponse
 export type LeadCreate = components['schemas']['LeadCreate']
 export type LeadResponse = components['schemas']['LeadResponse']
 
+// ── Audit logs (admin) ───────────────────────────────────────────────────────
+// Not in schema.d.ts — define manually
+export interface AuditLog {
+  id: number
+  user_id: number | null
+  action: string         // 'create' | 'update' | 'delete' | 'login' | 'logout' | ...
+  table_name: string
+  record_id: number
+  old_values?: string | null
+  new_values?: string | null
+  ip_address?: string | null
+  user_agent?: string | null
+  created_at: string
+}
+
 // ── Queue ────────────────────────────────────────────────────────────────────
 export type QueuePatientBase = components['schemas']['QueuePatientBase']
 export type RoomDisplayResponse = components['schemas']['RoomDisplayResponse']

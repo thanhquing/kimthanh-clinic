@@ -79,10 +79,6 @@ export default function StepConfirmation({ onSubmit, isSubmitting, turnstileToke
         </div>
       </div>
 
-      {/* Turnstile verification */}
-      <TurnstileWidget {...turnstileWidgetProps}
-      />
-
       {/* Payment buttons */}
       <div className="space-y-3">
         <button
@@ -116,6 +112,8 @@ export default function StepConfirmation({ onSubmit, isSubmitting, turnstileToke
       <p className="text-xs text-slate-500 text-center">
         Bằng việc xác nhận, bạn đồng ý với điều khoản dịch vụ của KimThanh.
       </p>
+      {/* Turnstile verification */}
+      <TurnstileWidget {...turnstileWidgetProps}/>
     </div>
   )
 }

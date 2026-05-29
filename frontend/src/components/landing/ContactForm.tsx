@@ -78,10 +78,12 @@ export function ContactForm() {
           {...register('message')}
         />
       </div>
-      <div className="mt-4">
-        <TurnstileWidget {...turnstileProps} />
-      </div>
-      <div className="mt-3">
+      <p className="mt-3 text-xs text-slate-500 text-center">
+        Bằng việc gửi, bạn đồng ý với{' '}
+        <a href="#" className="text-blue-600 hover:underline">Điều khoản</a> và{' '}
+        <a href="#" className="text-blue-600 hover:underline">Chính sách bảo mật</a> của KimThanh.
+      </p>
+      <div className="mt-3 text-center">
         <Button
           type="submit"
           variant="primary"
@@ -91,11 +93,9 @@ export function ContactForm() {
           {isSubmitting ? 'Đang gửi…' : 'Đăng ký nhận tư vấn miễn phí'}
         </Button>
       </div>
-      <p className="mt-3 text-xs text-slate-500">
-        Bằng việc gửi, bạn đồng ý với{' '}
-        <a href="#" className="text-blue-600 hover:underline">Điều khoản</a> và{' '}
-        <a href="#" className="text-blue-600 hover:underline">Chính sách bảo mật</a> của KimThanh.
-      </p>
+      <div className="mt-4">
+        <TurnstileWidget {...turnstileProps} />
+      </div>
     </form>
   )
 }

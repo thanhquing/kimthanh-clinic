@@ -41,7 +41,7 @@
 | TASK-UI-03 | `booking.html` | `/booking` | 🟢 DONE | P2 |
 | TASK-UI-04 | `booking-success.html` | `/booking/success` | 🟢 DONE | P2 |
 | TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟢 DONE | P3 |
-| TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟡 PARTIAL | P3 |
+| TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟢 DONE | P3 |
 | TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🔴 MISSING | P1 |
 | TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟡 PARTIAL | P1 |
 | TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟡 PARTIAL | P1 |
@@ -138,14 +138,20 @@
 
 ---
 
-### TASK-UI-06 — Dashboard tổng quan [🟡 PARTIAL]
+### TASK-UI-06 — Dashboard tổng quan [🟢 DONE]
+
 - **Mock**: `dashboard.html` (KPI + 6 charts + quick actions + activity)
 - **Route**: `/dashboard`
 - **UI scope**: 4 KPI + line area chart 12 tháng + 3 pie/bar charts + 4 quick action cards + recent activity list.
-- **API/DB scope**: `GET /dashboard/stats`, `/analytics/*`, `/auth/audit-logs?limit=4` (đã có).
-- **Pending**:
-  - [ ] FE: recent activity list gọi `GET /auth/audit-logs?limit=4` (verify).
-  - [ ] FE: quick action "Mở phòng khám" → `/dashboard/consultation`.
+- **API/DB scope**: `GET /dashboard/stats`, `/analytics/*`, `/auth/audit-logs?limit=4`.
+- **Done**:
+  - [x] FE: `authAPI.getAuditLogs()` + `useRecentActivity(4)` hook, fetch real audit logs cho recent activity.
+  - [x] FE: graceful 403 — non-admin hiển thị "Chỉ admin xem được nhật ký hoạt động" thay vì crash (`retry: false` + `activityError` branch).
+  - [x] FE: quick action 4 nút linked: "Đặt lịch" → APPOINTMENTS, "Bệnh nhân mới" → PATIENTS, "Tạo hóa đơn" → BILLING, "Mở phòng khám" → CONSULTATION.
+  - [x] FE: revenue format VND (`Intl.NumberFormat('vi-VN', { currency: 'VND' })`) thay vì `$`.
+  - [x] FE: bỏ hardcoded fake data — "+12%", "+5%", "System Status", "Performance Metrics" (giá trị giả lập).
+  - [x] FE: thêm "Xem tất cả →" link sang `/dashboard/audit-logs` (TASK-UI-18).
+  - [x] FE: relative time bằng tiếng Việt qua `date-fns/locale/vi` (VD: "2 phút trước").
 
 ---
 

@@ -7,6 +7,7 @@
 export const qk = {
   auth: {
     me: ['auth', 'me'] as const,
+    auditLogs: (params?: Record<string, unknown>) => ['auth', 'audit-logs', params ?? {}] as const,
   },
   patients: {
     all: ['patients'] as const,
