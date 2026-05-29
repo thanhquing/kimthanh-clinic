@@ -1239,6 +1239,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/payments/intent/{intent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payment Intent
+         * @description Lấy trạng thái payment intent — FE dùng để polling sau khi tạo lịch ONLINE.
+         */
+        get: operations["get_payment_intent_public_payments_intent__intent_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/appointments/{appointment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Appointment By Code
+         * @description Tra cứu thông tin lịch hẹn công khai theo mã — dùng cho share link & page refresh.
+         */
+        get: operations["get_appointment_by_code_public_appointments__appointment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/leads": {
         parameters: {
             query?: never;
@@ -1432,6 +1472,30 @@ export interface components {
             reason: string;
             /** Notes */
             notes?: string | null;
+        };
+        /**
+         * AppointmentLookupResponse
+         * @description Thông tin lịch hẹn công khai (non-PHI) — dùng cho share link / page refresh.
+         */
+        AppointmentLookupResponse: {
+            /** Booking Id */
+            booking_id: string;
+            /** Queue Number */
+            queue_number: string;
+            /** Queue Type */
+            queue_type: string;
+            /** Doctor Name */
+            doctor_name: string;
+            /**
+             * Scheduled Datetime
+             * Format: date-time
+             */
+            scheduled_datetime: string;
+            /** Consultation Fee */
+            consultation_fee: number;
+            /** Is Paid */
+            is_paid: boolean;
+            payment_intent?: components["schemas"]["PaymentIntentResponse"] | null;
         };
         /**
          * AppointmentStatusEnum
@@ -2082,6 +2146,35 @@ export interface components {
             notes?: string | null;
         };
         /**
+         * PaymentIntentResponse
+         * @description Thông tin payment intent VietQR trả về cho FE.
+         */
+        PaymentIntentResponse: {
+            /** Intent Id */
+            intent_id: string;
+            /** Appointment Id */
+            appointment_id: string;
+            /** Amount */
+            amount: number;
+            /** Bank Id */
+            bank_id: string;
+            /** Account Number */
+            account_number: string;
+            /** Account Name */
+            account_name: string;
+            /** Memo */
+            memo: string;
+            /** Status */
+            status: string;
+            /** Vietqr Url */
+            vietqr_url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /**
          * PaymentStatusEnum
          * @enum {string}
          */
@@ -2148,6 +2241,7 @@ export interface components {
             is_paid: boolean;
             /** Qr Code Base64 */
             qr_code_base64: string;
+            payment_intent?: components["schemas"]["PaymentIntentResponse"] | null;
         };
         /**
          * PublicDoctorResponse
@@ -2208,6 +2302,16 @@ export interface components {
              * @default []
              */
             waiting_patients: components["schemas"]["QueuePatientBase"][];
+        };
+        /** StandardResponse[AppointmentLookupResponse] */
+        StandardResponse_AppointmentLookupResponse_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["AppointmentLookupResponse"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
         };
         /** StandardResponse[Appointment] */
         StandardResponse_Appointment_: {
@@ -2404,6 +2508,16 @@ export interface components {
             /** Success */
             success: boolean;
             data?: components["schemas"]["Patient"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[PaymentIntentResponse] */
+        StandardResponse_PaymentIntentResponse_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["PaymentIntentResponse"] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2750,7 +2864,9 @@ export interface operations {
     login_auth_login_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Turnstile-Token"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4776,7 +4892,9 @@ export interface operations {
     create_booking_public_booking_create_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Turnstile-Token"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4806,10 +4924,75 @@ export interface operations {
             };
         };
     };
-    create_lead_public_leads_post: {
+    get_payment_intent_public_payments_intent__intent_id__get: {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                intent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_PaymentIntentResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_appointment_by_code_public_appointments__appointment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mã lịch hẹn (VD: APT-xxxx) */
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_AppointmentLookupResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_lead_public_leads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Turnstile-Token"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

@@ -4,7 +4,7 @@ export default function DisplayLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen bg-white text-slate-900 overflow-hidden font-sans selection:bg-blue-500/30">
+    <div className="min-h-screen bg-slate-900 text-white overflow-hidden font-sans">
       {children}
     </div>
   )

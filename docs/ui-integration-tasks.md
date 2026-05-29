@@ -40,7 +40,7 @@
 | TASK-UI-02 | `login.html` | `/auth/login` | 🟢 DONE | P3 |
 | TASK-UI-03 | `booking.html` | `/booking` | 🟢 DONE | P2 |
 | TASK-UI-04 | `booking-success.html` | `/booking/success` | 🟢 DONE | P2 |
-| TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟡 PARTIAL | P3 |
+| TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟢 DONE | P3 |
 | TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟡 PARTIAL | P3 |
 | TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🔴 MISSING | P1 |
 | TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟡 PARTIAL | P1 |
@@ -122,15 +122,19 @@
 
 ---
 
-### TASK-UI-05 — TV Display [🟡 PARTIAL]
+### TASK-UI-05 — TV Display [🟢 DONE]
+
 - **Mock**: `display.html` (dark fullscreen, marquee, live clock)
 - **Route**: `/display/[doctorId]`
 - **UI scope**: Đang khám (giant STT) + waiting list + marquee + QR check-in.
 - **API/DB scope**: `GET /admin/queue/room-display`, WS `/ws/queue/{doctor_id}` (đã có).
-- **Pending**:
-  - [ ] FE: so sánh tone/cỡ chữ với mock; chỉnh nếu lệch.
-  - [ ] FE: marquee scroll thông báo (text từ clinic settings — phụ thuộc TASK-UI-19).
-  - [ ] FE: optional text-to-speech khi gọi tên BN.
+- **Done**:
+  - [x] FE: dark theme `bg-slate-900` khớp mock; layout `grid-cols-5` (3+2).
+  - [x] FE: clock hiển thị `HH:mm:ss` + date; font-mono tabular-nums.
+  - [x] FE: marquee scroll thông báo (hardcode text; sẽ đọc từ clinic settings khi TASK-UI-19 xong).
+  - [x] FE: waiting list dark cards, amber highlight cho PRIORITY rows, max 7 rows.
+  - [x] FE: footer QR check-in + pulse-dot "Live" indicator.
+- **Note**: Text marquee hardcode trong `MARQUEE_TEXT` constant; khi TASK-UI-19 (Settings) xong sẽ fetch từ `clinic_settings`. TTS optional — bỏ qua vì không có yêu cầu rõ ràng.
 
 ---
 
