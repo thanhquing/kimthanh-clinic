@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useAuth } from '@/hooks/use-auth';
 import { useLanguage } from '@/hooks/use-language';
 import { ROUTES } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
@@ -77,7 +76,6 @@ const NAV_ICONS = [
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
-  const { user, logout } = useAuth();
   const { t } = useLanguage();
 
   const NAV = [
@@ -100,27 +98,23 @@ export function Sidebar() {
       collapsed ? 'w-20' : 'w-72'
     )}>
       {/* Header Section with Logo */}
-      <div className="h-20 flex items-center justify-between px-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
+      <div className="h-20 flex items-center gap-2 pl-4 pr-2 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
         {!collapsed && (
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-md border border-gray-100/80">
-              <img
-                src="/kimthanh-logo.png"
-                alt="Kimthanh Clinic Logo"
-                className="w-full h-full object-contain rounded-lg"
-              />
+          <Link href={ROUTES.DASHBOARD} className="flex items-center gap-3 min-w-0 flex-1 group">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shrink-0 text-white font-extrabold text-lg group-hover:bg-blue-700 transition-colors">
+              K
             </div>
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl font-bold text-gray-900 truncate">Kimthanh Clinic</h1>
-              <p className="text-xs text-gray-500 truncate">Healthcare Management</p>
+              <h1 className="text-base font-bold text-gray-900 truncate leading-tight">Kimthanh Clinic</h1>
+              <p className="text-xs text-gray-500 truncate">Phòng khám đa khoa</p>
             </div>
-          </div>
+          </Link>
         )}
-        <Button 
-          aria-label="Toggle sidebar" 
-          variant="ghost" 
-          size="sm" 
-          className="px-2 hover:bg-gray-100 rounded-lg transition-colors" 
+        <Button
+          aria-label="Toggle sidebar"
+          variant="ghost"
+          size="sm"
+          className="px-2 hover:bg-gray-100 rounded-lg transition-colors shrink-0"
           onClick={() => setCollapsed(!collapsed)}
         >
           <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -167,50 +161,12 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* User Section - Simplified */}
-      <div className="border-t border-gray-200 p-4">
-        {!collapsed && user && (
-          <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl mb-4">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-md">
-              {user.username?.charAt(0).toUpperCase()}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-gray-900 truncate">{user.username}</p>
-              <p className="text-xs text-gray-500 truncate capitalize">{user.role}</p>
-            </div>
-          </div>
-        )}
-        
-        {!collapsed && (
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="w-full h-10 font-medium text-gray-700 border-gray-300 hover:bg-gray-50 hover:border-gray-400" 
-            onClick={logout}
-          >
-            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            {t('sidebar.signOut')}
-          </Button>
-        )}
-        
-        {collapsed && (
-          <div className="flex justify-center">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="w-10 h-10 p-0 text-gray-600 hover:bg-gray-100 rounded-lg" 
-              onClick={logout}
-              title="Sign out"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-              </svg>
-            </Button>
-          </div>
-        )}
-      </div>
+      {/* Footer — version / build info (user menu lives in Header) */}
+      {!collapsed && (
+        <div className="border-t border-gray-200 px-4 py-3">
+          <p className="text-[11px] text-gray-400 text-center">© Kimthanh Clinic</p>
+        </div>
+      )}
     </aside>
   );
 } 

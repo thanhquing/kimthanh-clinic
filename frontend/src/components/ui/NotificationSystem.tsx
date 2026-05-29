@@ -115,21 +115,21 @@ export function NotificationSystem({
   return (
     <div className="relative">
       {/* Notification Bell */}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="relative p-2 hover:bg-gray-100 rounded-lg transition-all"
+      <button
+        type="button"
+        className="relative w-10 h-10 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors"
         onClick={() => setIsOpen(!isOpen)}
+        aria-label="Thông báo"
       >
         <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-5 5v-5zM4.83 19.172A4 4 0 018 20h8a4 4 0 003.17-1.828L20 14H4l.83 5.172z" />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold animate-bounce">
+          <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
-      </Button>
+      </button>
 
       {/* Notification Panel */}
       {isOpen && (
