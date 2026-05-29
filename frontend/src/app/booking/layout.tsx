@@ -74,7 +74,7 @@ export default function BookingLayout({
             <span>Thứ 2 - Thứ 7: 07:00 - 17:00</span>
           </div>
           <p className="text-xs pt-2" style={{ color: 'rgb(var(--muted-foreground))', borderTop: '1px solid rgb(var(--border))' }}>
-            © 2024 KimThanh Clinic. Đã đăng ký bản quyền.
+            © 2026 KimThanh Clinic. Đã đăng ký bản quyền.
           </p>
         </div>
       </footer>

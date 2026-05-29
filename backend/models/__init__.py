@@ -1,4 +1,4 @@
-from .user import User, UserSession, AuditLog
+from .user import User, UserSession, AuditLog, PasswordResetToken
 from .patient import Patient, PatientDocument
 from .doctor import Doctor
 from .appointment import Appointment, AppointmentStatusEnum
@@ -12,7 +12,8 @@ __all__ = [
     "User",
     "UserSession",
     "AuditLog",
-    
+    "PasswordResetToken",
+
     # Patient models
     "Patient",
     "PatientDocument",

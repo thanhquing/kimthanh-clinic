@@ -37,7 +37,7 @@
 | ID | Mock | Route Next.js | Status | Priority |
 |----|------|---------------|--------|----------|
 | TASK-UI-01 | `landing.html` | `/` (public) | 🟢 DONE | P1 |
-| TASK-UI-02 | `login.html` | `/auth/login` | 🟡 PARTIAL | P3 |
+| TASK-UI-02 | `login.html` | `/auth/login` | 🟢 DONE | P3 |
 | TASK-UI-03 | `booking.html` | `/booking` | 🟡 PARTIAL | P2 |
 | TASK-UI-04 | `booking-success.html` | `/booking/success` | 🔴 MISSING | P2 |
 | TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟡 PARTIAL | P3 |
@@ -76,16 +76,16 @@
 
 ---
 
-### TASK-UI-02 — Login [🟡 PARTIAL]
+### TASK-UI-02 — Login [🟢 DONE]
 - **Mock**: `login.html`
 - **Route**: `/auth/login`
 - **UI scope**: Split 2 cột — aside trái gradient brand + USP list + stats, main phải form username/password + remember + forgot link.
 - **API/DB scope**: `POST /auth/login` (đã có). `POST /auth/forgot-password` chưa có — thuộc scope task này.
-- **Pending**:
-  - [ ] So sánh layout app vs mock aside brand panel.
-  - [ ] Ẩn "DEV credentials" warning ở production.
-  - [ ] BE: thêm `POST /auth/forgot-password` + email dispatch + reset token table.
-  - [ ] FE: wire "Forgot password" link → modal/page nhập email.
+- **Done**:
+  - [x] Aside aligned với mock: `bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700`, 3 USP, stats 1.2k+/98%/4.9★.
+  - [x] "DEV credentials" block ẩn khi `NODE_ENV === 'production'`.
+  - [x] BE: model `PasswordResetToken`, endpoint `POST /auth/forgot-password` + `POST /auth/reset-password` + email dispatch (SMTP/log-in-dev), migration `f2a1b3c4d5e6`.
+  - [x] FE: "Ghi nhớ" checkbox + "Quên mật khẩu?" link → inline forgot-password form; `authAPI.forgotPassword` + `authAPI.resetPassword` trong `lib/api.ts`.
 
 ---
 

@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+*:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 /* ===========================================================================
  * KimThanh Clinic — Design Tokens
  * Source of truth: frontend/mocks/shared.css

@@ -17,6 +17,7 @@ import type {
   InventorySearchParams,
   PublicBookingCreate,
   RecordCreate,
+  LeadCreate,
 } from '@/types/api'
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
@@ -42,11 +43,12 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Handle 401 responses
+// Handle 401 responses — skip redirect for auth endpoints (login failure should surface to the caller)
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && typeof window !== 'undefined') {
+    const isAuthEndpoint = error.config?.url?.startsWith('/auth/login') || error.config?.url?.startsWith('/auth/token')
+    if (error.response?.status === 401 && typeof window !== 'undefined' && !isAuthEndpoint) {
       localStorage.clear()
       window.location.href = '/auth/login'
     }
@@ -71,6 +73,12 @@ export const authAPI = {
 
   getCurrentUser: () =>
     apiClient.get('/auth/me').then((res) => res.data),
+
+  forgotPassword: (email: string) =>
+    apiClient.post('/auth/forgot-password', { email }).then((res) => res.data),
+
+  resetPassword: (token: string, newPassword: string) =>
+    apiClient.post('/auth/reset-password', { token, new_password: newPassword }).then((res) => res.data),
 }
 
 // Patients API
@@ -187,38 +195,6 @@ export const inventoryAPI = {
     apiClient.delete(`/inventory/${id}`).then((res) => res.data),
 }
 
-// Public Booking API (no auth required)
-export const bookingAPI = {
-  getSpecializations: () =>
-    axios.get(`${API_BASE_URL}/public/specializations`).then((res) => res.data),
-
-  getDoctors: (specialization?: string) =>
-    axios.get(`${API_BASE_URL}/public/doctors`, { params: { specialization } }).then((res) => res.data),
-
-  getAvailableSlots: (doctorId: string, date: string) =>
-    axios.get(`${API_BASE_URL}/public/slots`, { params: { doctor_id: doctorId, date } }).then((res) => res.data),
-
-  lookupPatient: (phone: string) =>
-    axios.post(`${API_BASE_URL}/public/patient-lookup`, { phone }).then((res) => res.data),
-
-  createBooking: (data: PublicBookingCreate) =>
-    axios.post(`${API_BASE_URL}/public/booking/create`, data).then((res) => res.data),
-}
-
-// Leads API (marketing landing contact form)
-export interface LeadCreate {
-  name: string
-  phone: string
-  email?: string
-  message?: string
-  source?: string
-}
-
-export const leadsAPI = {
-  create: (data: LeadCreate) =>
-    axios.post(`${API_BASE_URL}/public/leads`, data).then((res) => res.data),
-}
-
 // Medical Records API
 export const recordsAPI = {
   create: (data: RecordCreate) =>
@@ -237,4 +213,33 @@ export const queueAPI = {
     apiClient.post('/admin/queue/no-show', { appointment_id: appointmentId }).then((res) => res.data),
 }
 
-export default apiClient
+
+
+// Public client — no auth interceptors, for /public/* endpoints
+const publicClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: { 'Content-Type': 'application/json' },
+})
+
+// Public Booking API (no auth required)
+export const bookingAPI = {
+  getSpecializations: () =>
+    publicClient.get('/public/specializations').then((res) => res.data),
+
+  getDoctors: (specialization?: string) =>
+    publicClient.get('/public/doctors', { params: { specialization } }).then((res) => res.data),
+
+  getAvailableSlots: (doctorId: string, date: string) =>
+    publicClient.get('/public/slots', { params: { doctor_id: doctorId, date } }).then((res) => res.data),
+
+  lookupPatient: (phone: string) =>
+    publicClient.post('/public/patient-lookup', { phone }).then((res) => res.data),
+
+  createBooking: (data: PublicBookingCreate) =>
+    publicClient.post('/public/booking/create', data).then((res) => res.data),
+}
+
+export const leadsAPI = {
+  create: (data: LeadCreate) =>
+    publicClient.post('/public/leads', data).then((res) => res.data),
+}

@@ -1,5 +1,9 @@
 import logging
+import secrets
+import smtplib
 from datetime import datetime, timedelta
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
@@ -500,7 +504,7 @@ async def export_audit_logs(
     db: Session = Depends(database.get_db)
 ):
     """Export audit logs (admin only)."""
-    
+
     try:
         exported_data = audit.export_audit_logs(db, format=format)
         return {"data": exported_data, "format": format}
@@ -509,3 +513,113 @@ async def export_audit_logs(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
+
+
+def _send_reset_email(email: str, username: str, token: str) -> None:
+    """Send password reset email. Logs token in DEV_MODE; sends via SMTP in production."""
+    reset_url = f"{settings.APP_FRONTEND_URL}/auth/reset-password?token={token}"
+    if settings.DEV_MODE:
+        logger.info("[DEV] Password reset for %s — token: %s", email, token)
+        logger.info("[DEV] Reset URL: %s", reset_url)
+        return
+    if not settings.SMTP_HOST:
+        logger.warning("SMTP not configured — password reset email not sent for %s", email)
+        return
+    try:
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = "Đặt lại mật khẩu — Kimthanh Clinic"
+        msg["From"] = f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>"
+        msg["To"] = email
+        html = (
+            f"<p>Xin chào <b>{username}</b>,</p>"
+            f"<p>Nhấn vào đường dẫn dưới để đặt lại mật khẩu (có hiệu lực trong "
+            f"{settings.PASSWORD_RESET_TOKEN_EXPIRE_HOURS} giờ):</p>"
+            f'<p><a href="{reset_url}">{reset_url}</a></p>'
+            "<p>Nếu bạn không yêu cầu đặt lại, hãy bỏ qua email này.</p>"
+        )
+        msg.attach(MIMEText(html, "html"))
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+            server.starttls()
+            if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
+                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            server.sendmail(settings.SMTP_FROM_EMAIL, email, msg.as_string())
+    except Exception as e:
+        logger.error("Failed to send password reset email to %s: %s", email, e)
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    request_data: schemas.PasswordResetRequest,
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+) -> dict:
+    """Request password reset link. Always returns 200 to prevent email enumeration."""
+    user = db.query(models.User).filter(models.User.email == request_data.email).first()
+    if user and user.is_active:
+        # Invalidate previous unused tokens for this user
+        db.query(models.PasswordResetToken).filter(
+            models.PasswordResetToken.user_id == user.id,
+            models.PasswordResetToken.used_at == None,  # noqa: E711
+        ).update({"used_at": datetime.utcnow()})
+
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.utcnow() + timedelta(hours=settings.PASSWORD_RESET_TOKEN_EXPIRE_HOURS)
+        reset_token = models.PasswordResetToken(
+            user_id=user.id,
+            token=token,
+            expires_at=expires_at,
+        )
+        db.add(reset_token)
+        db.commit()
+
+        try:
+            _send_reset_email(user.email, user.username, token)
+        except Exception as e:
+            logger.error("Error sending reset email: %s", e)
+
+    return {"message": "Nếu email đã được đăng ký, bạn sẽ nhận được link đặt lại mật khẩu."}
+
+
+@router.post("/reset-password")
+async def reset_password(
+    reset_data: schemas.PasswordResetConfirmRequest,
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+) -> dict:
+    """Complete password reset using token from email."""
+    reset_token = (
+        db.query(models.PasswordResetToken)
+        .filter(
+            models.PasswordResetToken.token == reset_data.token,
+            models.PasswordResetToken.used_at == None,  # noqa: E711
+        )
+        .first()
+    )
+    if not reset_token or reset_token.expires_at < datetime.utcnow():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Token không hợp lệ hoặc đã hết hạn.",
+        )
+
+    user = db.query(models.User).filter(models.User.id == reset_token.user_id).first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Người dùng không tồn tại hoặc đã bị vô hiệu hóa.",
+        )
+
+    user.hashed_password = get_password_hash(reset_data.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    reset_token.used_at = datetime.utcnow()
+    db.commit()
+
+    try:
+        audit.AuditLogger.log_update(
+            db, user.id, "users", user.id,
+            {"password": "***"}, {"password": "***"}, request,
+        )
+    except Exception as e:
+        logger.error("Audit logging failed for password reset: %s", e)
+
+    return {"message": "Mật khẩu đã được đặt lại thành công."}

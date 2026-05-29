@@ -23,6 +23,7 @@ from .auth import (
     UserBase, UserCreate, UserUpdate, User,
     Token, TokenData, LoginRequest, LoginResponse,
     ChangePasswordRequest, AdminResetPasswordRequest,
+    PasswordResetRequest, PasswordResetConfirmRequest,
     UserSession, UserSecurityInfo,
 )
 from .common import PaginatedResponse, SuccessResponse, ErrorResponse

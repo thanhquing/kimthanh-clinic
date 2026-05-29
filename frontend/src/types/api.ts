@@ -1,5 +1,13 @@
 // API Types for Kimthanh Clinic Healthcare System
 
+export interface LeadCreate {
+  name: string;
+  phone: string;
+  email?: string;
+  message?: string;
+  source?: string;
+}
+
 export interface DashboardStats {
   totalPatients: number;
   totalDoctors: number;
