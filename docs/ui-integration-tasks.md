@@ -365,6 +365,45 @@
 
 ---
 
+## Polish pass — Sau khi hoàn thành các task chính
+
+> **Khi nào làm**: Sau khi tất cả TASK-UI-01..21 đã ở trạng thái 🟢 DONE hoặc 🟠 đã có MVP, quay lại section này để cải thiện UX/trust/business logic cho các trang public-facing đã làm xong.
+>
+> **Nguồn**: Audit ngày 2026-05-29 trên TASK-UI-01..05 (landing, login, booking, success, TV display).
+>
+> **Nguyên tắc**: Mỗi item phải fix được trong 1 PR, ảnh hưởng trực tiếp đến trải nghiệm thực tế (không phải wishlist features lớn).
+
+### Sprint A — Trust & landing basics (1 PR)
+
+- [ ] **P-01** `landing/page.tsx`: xoá hoặc đánh dấu rõ mock data — `STATS`, `CUSTOMER_CLINICS`, `TESTIMONIALS` hiện đang là số liệu/review giả → rủi ro pháp lý nếu KH phát hiện. Thay bằng câu chung chung trung thực hoặc gắn flag "demo".
+- [ ] **P-02** `landing/page.tsx` + `ContactForm.tsx`: tạo route `/terms` + `/privacy` stub, replace `href="#"`.
+- [ ] **P-03** Landing header/hero: thêm **hotline phòng khám** (số ĐT to + click-to-call) — người cao tuổi VN thường gọi điện trước khi book online.
+- [ ] **P-04** Tách rõ 2 CTA trên landing: "**Đặt lịch khám**" (bệnh nhân → `/booking`) vs "**Đăng ký tư vấn**" (B2B phòng khám muốn dùng hệ thống → contact form). Hiện đang trộn → bệnh nhân vào form gọi tư vấn nhầm.
+- [ ] **P-05** Cân nhắc bỏ/rút gọn: Pricing section (nếu landing chỉ cho bệnh nhân thì không cần), Workflow 7-step (rút còn 3 bước: Đặt lịch → Check-in → Khám).
+
+### Sprint B — Booking flow fixes (1 PR)
+
+- [ ] **P-06** `StepSelectDateTime.tsx`: mở rộng giới hạn từ **14 ngày → 30 ngày** (bệnh nhân muốn book trước cả tháng).
+- [ ] **P-07** `StepPatientInfo.tsx`: gender grid 3 cột bị wrap trên mobile 375px — đổi sang 2 cột (Nam/Nữ) + dropdown "Khác".
+- [ ] **P-08** `StepConfirmation.tsx`: thêm warning rõ ràng khi chọn `AT_CLINIC` — "**⚠️ Không ưu tiên, xếp hàng thường**" để BN biết trade-off ngay tại chỗ chọn, không phải sau khi confirm.
+- [ ] **P-09** `StepSelectService.tsx`: reword "Bác sĩ bất kỳ (nhanh nhất)" → "**Bác sĩ khả dụng sớm nhất**" — wording cũ gây lo lắng ("ai cũng được?").
+- [ ] **P-10** `StepPatientInfo.tsx`: button "Tra cứu" thêm loading text "Đang tìm kiếm…" thay vì chỉ spinner — feedback rõ hơn khi network chậm.
+
+### Sprint C — Resilience & display polish (1 PR)
+
+- [ ] **P-11** `BookingSuccess.tsx`: VietQR `expired` state thêm câu hướng dẫn cụ thể — "**Hết hạn? Thanh toán tại quầy hoặc liên hệ {hotline}**" thay vì chỉ "đã hết hạn".
+- [ ] **P-12** `BookingSuccess.tsx`: hardcode `"MB Bank"` (line 96) → map từ `intent.bank_id` qua dict `BANK_NAMES` (giải pháp tạm trước khi TASK-UI-19 cover hết).
+- [ ] **P-13** `BookingSuccess.tsx`: polling intent thêm timeout 2 phút — nếu không thấy `paid` sau 2 phút → hiện CTA "Liên hệ lễ tân" thay vì spinner vô tận.
+- [ ] **P-14** `display/[doctorId]/page.tsx`: header hiện thêm **số phòng / chuyên khoa** (VD: "Phòng 102 · Nội tổng quát") — BN ngồi xa không biết STT này thuộc bác sĩ nào trong phòng khám đa khoa.
+- [ ] **P-15** `display/[doctorId]/page.tsx`: waiting list quá 6 → hiện thêm dòng "… và {N} người nữa đang chờ" để BN không hoảng khi không thấy tên mình.
+
+### Type debt (nice-to-have, không gấp)
+
+- [ ] **P-16** Replace `as any` ở booking components (`StepSelectService.tsx` doctors/specs, `StepSelectDateTime.tsx` slots) — define proper TS interfaces từ schema BE.
+- [ ] **P-17** Replace `as any` ở `display/[doctorId]/page.tsx` line 137 (`waiting_patients.map((patient: any)`) — import `QueuePatientBase` từ `@/types`.
+
+---
+
 ## Workflow đề xuất
 
 1. **Sprint 1 (P1, scope nhỏ, BE nhẹ)**: TASK-UI-04, UI-10, UI-12, UI-18.
