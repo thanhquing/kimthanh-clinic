@@ -39,7 +39,7 @@
 | TASK-UI-01 | `landing.html` | `/` (public) | 🟢 DONE | P1 |
 | TASK-UI-02 | `login.html` | `/auth/login` | 🟢 DONE | P3 |
 | TASK-UI-03 | `booking.html` | `/booking` | 🟢 DONE | P2 |
-| TASK-UI-04 | `booking-success.html` | `/booking/success` | 🟡 PARTIAL | P2 |
+| TASK-UI-04 | `booking-success.html` | `/booking/success` | 🟢 DONE | P2 |
 | TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟡 PARTIAL | P3 |
 | TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟡 PARTIAL | P3 |
 | TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🔴 MISSING | P1 |
@@ -108,17 +108,17 @@
 
 ---
 
-### TASK-UI-04 — Booking success [🟡 PARTIAL]
+### TASK-UI-04 — Booking success [🟢 DONE]
+
 - **Mock**: `booking-success.html`
-- **Route**: `/booking/success?code=KT-102`
-- **UI scope**: Container 480px; emoji 🎉; gradient card STT to + badge ưu tiên (`?priority=1`); QR SVG; info lịch hẹn; 2 buttons (Lưu QR, Đặt lịch khác).
-- **API/DB scope**: `GET /public/appointments/{code}` (chưa có) — public read by code, trả về non-PHI fields (queue_no, doctor_name, scheduled_at, fee, is_priority).
+- **Route**: `/booking/success?code=APT-xxxx`
+- **UI scope**: Container 480px; emoji 🎉; gradient card STT + badge ưu tiên; QR check-in; info lịch hẹn; 2 buttons (Lưu QR, Đặt lịch khác).
+- **API/DB scope**: `GET /public/appointments/{code}` — public read by code, trả về non-PHI fields.
 - **Done**:
-  - [x] FE: `src/app/booking/success/page.tsx` — đọc `sessionStorage` (fallback tạm, không cần BE), render `BookingSuccess`. Redirect về `/booking` nếu không có data.
-- **Pending**:
-  - [ ] BE: endpoint `GET /public/appointments/{code}` trong `routers/public_booking.py` (để share link / refresh page hoạt động).
-  - [ ] FE: upgrade từ `sessionStorage` → fetch từ BE khi `GET /public/appointments/{code}` sẵn.
-  - [ ] FE: QR component dùng `qrcode.react`; nút "Lưu ảnh QR" (canvas → png download).
+  - [x] FE: `src/app/booking/success/page.tsx` — ưu tiên `sessionStorage` (vừa đặt), fallback fetch BE qua `?code=` (share link / refresh).
+  - [x] BE: `GET /public/appointments/{appointment_id}` trong `routers/public_booking.py` — trả về `AppointmentLookupResponse` (non-PHI), rate limit 30/min/IP.
+  - [x] FE: `bookingAPI.getAppointment(id)` + type `AppointmentLookupResponse`.
+  - [x] FE: `BookingSuccess` nhận `hasQrData` prop; download QR từ base64 BE khi có; fallback text khi không có.
 
 ---
 

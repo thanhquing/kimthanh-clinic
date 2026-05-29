@@ -79,6 +79,18 @@ export interface PublicBookingResponse {
   qr_code_base64: string
   payment_intent?: PaymentIntentResponse | null
 }
+
+// Public appointment lookup (non-PHI) — used for share link / page refresh
+export interface AppointmentLookupResponse {
+  booking_id: string
+  queue_number: string
+  queue_type: string
+  doctor_name: string
+  scheduled_datetime: string
+  consultation_fee: number
+  is_paid: boolean
+  payment_intent?: PaymentIntentResponse | null
+}
 export type TimeSlot = components['schemas']['TimeSlot']
 export type AvailableSlotsResponse = components['schemas']['AvailableSlotsResponse']
 export type PatientLookupRequest = components['schemas']['PatientLookupRequest']

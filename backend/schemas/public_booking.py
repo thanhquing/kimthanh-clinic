@@ -97,3 +97,15 @@ class PublicBookingResponse(BaseModel):
     is_paid: bool
     qr_code_base64: str
     payment_intent: Optional[PaymentIntentResponse] = None
+
+
+class AppointmentLookupResponse(BaseModel):
+    """Thông tin lịch hẹn công khai (non-PHI) — dùng cho share link / page refresh."""
+    booking_id: str
+    queue_number: str
+    queue_type: str        # "PRIORITY" or "NORMAL"
+    doctor_name: str
+    scheduled_datetime: datetime
+    consultation_fee: float
+    is_paid: bool
+    payment_intent: Optional[PaymentIntentResponse] = None

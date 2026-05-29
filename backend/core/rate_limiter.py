@@ -188,6 +188,9 @@ _intent_poll_limiter = _make_limiter(requests_per_window=60, window_seconds=60, 
 # Leads / contact form: 5 / IP / 10 minutes — prevent spam
 _leads_limiter = _make_limiter(requests_per_window=5, window_seconds=600, prefix="leads")
 
+# Appointment lookup by code: 30 / IP / minute — prevent code enumeration
+_appt_lookup_limiter = _make_limiter(requests_per_window=30, window_seconds=60, prefix="appt_lookup")
+
 
 def _raise_429(message: str) -> None:
     from fastapi import HTTPException
@@ -236,3 +239,11 @@ def check_leads_rate_limit(request: Request) -> None:
     allowed, _ = _leads_limiter.is_allowed(client_ip)
     if not allowed:
         _raise_429("Quá nhiều yêu cầu gửi form. Vui lòng thử lại sau.")
+
+
+def check_appt_lookup_rate_limit(request: Request) -> None:
+    """FastAPI dependency — rate limit appointment code lookup (30/min/IP, prevent code enumeration)."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = _appt_lookup_limiter.is_allowed(client_ip)
+    if not allowed:
+        _raise_429("Quá nhiều yêu cầu tra cứu. Vui lòng thử lại sau 1 phút.")

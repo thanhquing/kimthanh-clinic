@@ -3,10 +3,13 @@
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { bookingAPI } from '@/lib/api'
-import type { PublicBookingResponse, PaymentIntentResponse } from '@/types'
+import type { PublicBookingResponse, AppointmentLookupResponse, PaymentIntentResponse } from '@/types'
+
+type BookingResult = PublicBookingResponse | AppointmentLookupResponse
 
 interface BookingSuccessProps {
-  result: PublicBookingResponse
+  result: BookingResult
+  hasQrData: boolean
   onReset: () => void
 }
 
@@ -127,17 +130,18 @@ function VietQRCard({
   )
 }
 
-export default function BookingSuccess({ result, onReset }: BookingSuccessProps) {
+export default function BookingSuccess({ result, hasQrData, onReset }: BookingSuccessProps) {
   const isPriority = result.queue_type === 'PRIORITY'
   const [intent, setIntent] = useState<PaymentIntentResponse | null>(result.payment_intent ?? null)
   const [isPaid, setIsPaid] = useState(result.is_paid)
 
-  const isQrPlaceholder = result.qr_code_base64.includes('text/plain')
+  const qrBase64 = hasQrData ? (result as PublicBookingResponse).qr_code_base64 : null
+  const isQrPlaceholder = !qrBase64 || qrBase64.includes('text/plain')
 
   const downloadQR = () => {
-    if (isQrPlaceholder) return
+    if (isQrPlaceholder || !qrBase64) return
     const link = document.createElement('a')
-    link.href = result.qr_code_base64
+    link.href = qrBase64
     link.download = `kimthanh-checkin-${result.queue_number}.png`
     document.body.appendChild(link)
     link.click()
@@ -187,7 +191,7 @@ export default function BookingSuccess({ result, onReset }: BookingSuccessProps)
           </div>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={result.qr_code_base64} alt="Mã QR Check-in" width={160} height={160} className="rounded-lg" />
+          <img src={qrBase64!} alt="Mã QR Check-in" width={160} height={160} className="rounded-lg" />
         )}
         <p className="text-[10px] text-slate-500 mt-1">Mã QR đặt lịch</p>
       </div>

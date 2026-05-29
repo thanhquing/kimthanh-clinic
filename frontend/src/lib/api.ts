@@ -42,6 +42,7 @@ import type {
   LeadResponse,
   AppointmentStatusEnum,
   PaymentIntentResponse,
+  AppointmentLookupResponse,
 } from '@/types'
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
@@ -363,6 +364,11 @@ export const bookingAPI = {
     publicClient
       .get<PaymentIntentResponse>(`/public/payments/intent/${intentId}`)
       .then((res) => res.data as PaymentIntentResponse),
+
+  getAppointment: (appointmentId: string): Promise<AppointmentLookupResponse> =>
+    publicClient
+      .get<AppointmentLookupResponse>(`/public/appointments/${appointmentId}`)
+      .then((res) => res.data as AppointmentLookupResponse),
 }
 
 export const leadsAPI = {

@@ -37,6 +37,7 @@ from backend.schemas.public_booking import (
     PublicBookingCreate,
     PublicBookingResponse,
     PaymentIntentResponse,
+    AppointmentLookupResponse,
 )
 from backend.schemas.lead import LeadCreate, LeadResponse
 from backend.core.rate_limiter import (
@@ -44,6 +45,7 @@ from backend.core.rate_limiter import (
     check_lookup_rate_limit,
     check_intent_poll_rate_limit,
     check_leads_rate_limit,
+    check_appt_lookup_rate_limit,
 )
 from backend.core.turnstile import check_turnstile
 from backend.core.config import settings
@@ -346,6 +348,51 @@ async def get_payment_intent(
         db.refresh(intent)
 
     return R.ok(_intent_to_response(intent))
+
+
+@router.get(
+    "/appointments/{appointment_id}",
+    response_model=StandardResponse[AppointmentLookupResponse],
+)
+async def get_appointment_by_code(
+    appointment_id: str = Path(..., description="Mã lịch hẹn (VD: APT-xxxx)"),
+    db: Session = Depends(get_db),
+    _rl: None = Depends(check_appt_lookup_rate_limit),
+):
+    """Tra cứu thông tin lịch hẹn công khai theo mã — dùng cho share link & page refresh."""
+    appt = (
+        db.query(models.Appointment)
+        .filter(models.Appointment.appointment_id == appointment_id)
+        .first()
+    )
+    if not appt:
+        raise AppError(E.NOT_FOUND, "Không tìm thấy lịch hẹn")
+
+    doctor = db.query(models.Doctor).filter(models.Doctor.id == appt.doctor_id).first()
+    doctor_name = f"{doctor.first_name} {doctor.last_name}" if doctor else "N/A"
+
+    intent = (
+        db.query(PaymentIntent)
+        .filter(PaymentIntent.appointment_id == appointment_id)
+        .first()
+    )
+
+    # Auto-expire stale pending intents
+    if intent and intent.status == PaymentIntentStatusEnum.PENDING and datetime.utcnow() > intent.expires_at:
+        intent.status = PaymentIntentStatusEnum.EXPIRED
+        db.commit()
+        db.refresh(intent)
+
+    return R.ok(AppointmentLookupResponse(
+        booking_id=appt.appointment_id,
+        queue_number=appt.queue_number or "",
+        queue_type=appt.queue_type or "NORMAL",
+        doctor_name=doctor_name,
+        scheduled_datetime=appt.scheduled_datetime,
+        consultation_fee=doctor.consultation_fee if doctor else 0.0,
+        is_paid=appt.is_paid,
+        payment_intent=_intent_to_response(intent) if intent else None,
+    ))
 
 
 @router.post("/leads", response_model=StandardResponse[LeadResponse], status_code=201)

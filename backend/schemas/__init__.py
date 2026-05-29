@@ -33,5 +33,5 @@ from .public_booking import (
     PatientLookupRequest, PatientLookupResponse,
     PublicDoctorResponse, TimeSlot, AvailableSlotsResponse,
     PublicBookingCreate, PublicBookingResponse,
-    PaymentIntentResponse,
+    PaymentIntentResponse, AppointmentLookupResponse,
 )
