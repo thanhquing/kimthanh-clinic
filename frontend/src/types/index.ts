@@ -18,7 +18,10 @@ export type Bill = components['schemas']['Bill']
 export type BillItem = components['schemas']['BillItem']
 export type Payment = components['schemas']['Payment']
 export type MedicalRecord = components['schemas']['MedicalRecord']
-export type User = components['schemas']['User']
+// User: extend the generated type with doctor_id (added in TASK-UI-08, schema.d.ts regen pending).
+export type User = components['schemas']['User'] & {
+  doctor_id?: number | null
+}
 export type DashboardStats = components['schemas']['DashboardStats']
 
 // ── Create / Update payloads ─────────────────────────────────────────────────
@@ -116,8 +119,17 @@ export interface AuditLog {
 }
 
 // ── Queue ────────────────────────────────────────────────────────────────────
-export type QueuePatientBase = components['schemas']['QueuePatientBase']
-export type RoomDisplayResponse = components['schemas']['RoomDisplayResponse']
+// QueuePatientBase: extended with appointment_pk / patient_pk for TASK-UI-08.
+// schema.d.ts regen pending — once regenerated, drop the override.
+export type QueuePatientBase = components['schemas']['QueuePatientBase'] & {
+  appointment_pk?: number | null
+  patient_pk?: number | null
+}
+export interface RoomDisplayResponse {
+  doctor_name: string
+  current_patient: QueuePatientBase | null
+  waiting_patients: QueuePatientBase[]
+}
 export type CallNextRequest = components['schemas']['CallNextRequest']
 export type NoShowRequest = components['schemas']['NoShowRequest']
 

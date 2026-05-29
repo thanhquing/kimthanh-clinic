@@ -34,16 +34,23 @@ class UserUpdate(BaseModel):
         None, pattern="^(admin|doctor|nurse|receptionist|staff)$"
     )
     is_active: Optional[bool] = None
+    doctor_id: Optional[int] = None
 
 
 class User(UserBase):
     id: int
     is_active: bool
+    doctor_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
+
+
+class LinkDoctorRequest(BaseModel):
+    """Admin request body to link/unlink a user (role=doctor) to a Doctor record."""
+    doctor_id: Optional[int] = None
 
 
 class Token(BaseModel):

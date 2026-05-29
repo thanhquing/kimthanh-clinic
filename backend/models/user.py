@@ -12,6 +12,10 @@ class User(Base):
     hashed_password = Column(String(255), nullable=False)
     role = Column(String(20), nullable=False, default="staff")  # admin, doctor, nurse, receptionist, staff
     is_active = Column(Boolean, default=True)
+
+    # Doctor link — populated when role='doctor'. NULL for everyone else.
+    doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True, index=True)
+    doctor = relationship("Doctor", foreign_keys=[doctor_id])
     
     # MFA and security
     mfa_enabled = Column(Boolean, default=False)

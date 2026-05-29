@@ -3,7 +3,9 @@ from typing import List, Optional
 from datetime import datetime, date
 
 class QueuePatientBase(BaseModel):
-    appointment_id: str
+    appointment_id: str            # public/queue display code, e.g. "APT-..."
+    appointment_pk: Optional[int] = None   # numeric appointments.id for follow-up writes (TASK-UI-08)
+    patient_pk: Optional[int] = None       # numeric patients.id for EHR / bill creation (TASK-UI-08)
     patient_name: str
     queue_number: Optional[str] = None
     queue_type: Optional[str] = None

@@ -44,14 +44,31 @@ PASSWORD_MIN_LENGTH = 12
 MFA_ENABLED = settings.MFA_ENABLED
 
 
-def _make_mock_user(username: str = "admin", role: str = "admin") -> models.User:
-    """Create a transient mock user for test/dev mode without DB access."""
+def _make_mock_user(
+    username: str = "admin",
+    role: str = "admin",
+    db: Optional[Session] = None,
+) -> models.User:
+    """Create a transient mock user for test/dev mode without DB persistence.
+
+    If ``role == 'doctor'`` and a DB session is provided, auto-fill ``doctor_id`` with the
+    first active doctor so TASK-UI-08 consultation page works under dev login.
+    """
+    doctor_id: Optional[int] = None
+    if role == "doctor" and db is not None:
+        try:
+            first_doctor = db.query(models.Doctor).filter(models.Doctor.is_active == True).order_by(models.Doctor.id).first()
+            if first_doctor:
+                doctor_id = first_doctor.id
+        except Exception:
+            doctor_id = None
     return models.User(
         id=1,
         username=username,
         email=f"{username}@kimthanh-clinic.vn",
         role=role,
         is_active=True,
+        doctor_id=doctor_id,
         created_at=datetime.utcnow(),
         updated_at=None,
     )
@@ -129,7 +146,7 @@ def get_current_user(
     user = db.query(models.User).filter(models.User.id == token_data.user_id).first()
     if user is None:
         if token_data.user_id == 1:
-            return _make_mock_user(token_data.username or "admin", token_data.role or "admin")
+            return _make_mock_user(token_data.username or "admin", token_data.role or "admin", db=db)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
     if not user.is_active:

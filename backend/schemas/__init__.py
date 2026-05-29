@@ -24,11 +24,12 @@ from .auth import (
     Token, TokenData, LoginRequest, LoginResponse,
     ChangePasswordRequest, AdminResetPasswordRequest,
     PasswordResetRequest, PasswordResetConfirmRequest,
-    UserSession, UserSecurityInfo,
+    UserSession, UserSecurityInfo, LinkDoctorRequest,
 )
 from .common import PaginatedResponse, SuccessResponse, ErrorResponse, StandardResponse
 from .dashboard import DashboardStats
 from .queue import QueuePatientBase, RoomDisplayResponse, CallNextRequest, NoShowRequest
+from .drug import DrugBase, DrugCreate, DrugUpdate, Drug
 from .public_booking import (
     PatientLookupRequest, PatientLookupResponse,
     PublicDoctorResponse, TimeSlot, AvailableSlotsResponse,

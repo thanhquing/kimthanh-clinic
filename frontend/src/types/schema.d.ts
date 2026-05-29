@@ -296,6 +296,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/users/{user_id}/link-doctor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link User To Doctor
+         * @description Link a user (role=doctor) to a Doctor row, or pass doctor_id=null to unlink.
+         *
+         *     Used by TASK-UI-08 (Consultation) so that the logged-in doctor's appointments / queue
+         *     can be derived from ``current_user.doctor_id`` instead of a hardcoded ID.
+         */
+        post: operations["link_user_to_doctor_auth_users__user_id__link_doctor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/users/{user_id}/reset-password": {
         parameters: {
             query?: never;
@@ -818,6 +841,73 @@ export interface paths {
         get: operations["get_daily_appointments_report_appointments_reports_daily_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Appointments
+         * @description Search today's appointments by phone, appointment code, queue number, or patient code.
+         *
+         *     Used by the reception check-in screen. Matches are limited to today's date so that
+         *     receptionists can't accidentally check in a future appointment.
+         */
+        get: operations["lookup_appointments_appointments_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Today Appointments
+         * @description Return all appointments scheduled for today, joined with patient + doctor for the check-in screen.
+         */
+        get: operations["list_today_appointments_appointments_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointment_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check In Appointment
+         * @description Mark an appointment as checked in.
+         *
+         *     Sets ``check_in_time`` to now and assigns a queue number if missing. The combination
+         *     ``status == SCHEDULED`` + ``check_in_time IS NOT NULL`` is what ``/admin/queue/room-display``
+         *     treats as a waiting patient, so no separate queue table is needed.
+         */
+        post: operations["check_in_appointment_appointments__appointment_id__check_in_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1390,6 +1480,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drugs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Drugs
+         * @description Return active drugs, optionally filtered by ``q`` (matches name or generic_name).
+         */
+        get: operations["list_drugs_drugs__get"];
+        put?: never;
+        /**
+         * Create Drug
+         * @description Create a drug entry (admin only).
+         */
+        post: operations["create_drug_drugs__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drugs/{drug_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Drug */
+        put: operations["update_drug_drugs__drug_id__put"];
+        post?: never;
+        /**
+         * Delete Drug
+         * @description Soft-delete: flip ``is_active=False``. The endpoint still uses DELETE so the FE CRUD shape stays uniform.
+         */
+        delete: operations["delete_drug_drugs__drug_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1451,6 +1586,49 @@ export interface components {
             check_in_time?: string | null;
             /** Symptoms */
             symptoms?: string | null;
+        };
+        /**
+         * AppointmentCheckinLookup
+         * @description Compact appointment payload for the reception check-in screen.
+         */
+        AppointmentCheckinLookup: {
+            /** Id */
+            id: number;
+            /** Appointment Id */
+            appointment_id: string;
+            /**
+             * Scheduled Datetime
+             * Format: date-time
+             */
+            scheduled_datetime: string;
+            status: components["schemas"]["AppointmentStatusEnum"];
+            /** Queue Number */
+            queue_number?: string | null;
+            /** Queue Type */
+            queue_type?: string | null;
+            /**
+             * Is Paid
+             * @default false
+             */
+            is_paid: boolean;
+            /** Check In Time */
+            check_in_time?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Patient Id */
+            patient_id: number;
+            /** Patient Code */
+            patient_code: string;
+            /** Patient Name */
+            patient_name: string;
+            /** Patient Phone */
+            patient_phone?: string | null;
+            /** Doctor Id */
+            doctor_id: number;
+            /** Doctor Name */
+            doctor_name: string;
+            /** Doctor Specialization */
+            doctor_specialization?: string | null;
         };
         /** AppointmentCreate */
         AppointmentCreate: {
@@ -1846,6 +2024,90 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** Drug */
+        Drug: {
+            /** Name */
+            name: string;
+            /** Generic Name */
+            generic_name?: string | null;
+            /** Form */
+            form?: string | null;
+            /** Strength */
+            strength?: string | null;
+            /**
+             * Unit
+             * @default viên
+             */
+            unit: string | null;
+            /** Default Dosage */
+            default_dosage?: string | null;
+            /** Default Frequency */
+            default_frequency?: string | null;
+            /** Default Duration */
+            default_duration?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** DrugCreate */
+        DrugCreate: {
+            /** Name */
+            name: string;
+            /** Generic Name */
+            generic_name?: string | null;
+            /** Form */
+            form?: string | null;
+            /** Strength */
+            strength?: string | null;
+            /**
+             * Unit
+             * @default viên
+             */
+            unit: string | null;
+            /** Default Dosage */
+            default_dosage?: string | null;
+            /** Default Frequency */
+            default_frequency?: string | null;
+            /** Default Duration */
+            default_duration?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+        };
+        /** DrugUpdate */
+        DrugUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Generic Name */
+            generic_name?: string | null;
+            /** Form */
+            form?: string | null;
+            /** Strength */
+            strength?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Default Dosage */
+            default_dosage?: string | null;
+            /** Default Frequency */
+            default_frequency?: string | null;
+            /** Default Duration */
+            default_duration?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
         /**
          * GenderEnum
          * @enum {string}
@@ -1888,6 +2150,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * LinkDoctorRequest
+         * @description Admin request body to link/unlink a user (role=doctor) to a Doctor record.
+         */
+        LinkDoctorRequest: {
+            /** Doctor Id */
+            doctor_id?: number | null;
         };
         /** MedicalRecord */
         MedicalRecord: {
@@ -2265,6 +2535,10 @@ export interface components {
         QueuePatientBase: {
             /** Appointment Id */
             appointment_id: string;
+            /** Appointment Pk */
+            appointment_pk?: number | null;
+            /** Patient Pk */
+            patient_pk?: number | null;
             /** Patient Name */
             patient_name: string;
             /** Queue Number */
@@ -2302,6 +2576,16 @@ export interface components {
              * @default []
              */
             waiting_patients: components["schemas"]["QueuePatientBase"][];
+        };
+        /** StandardResponse[AppointmentCheckinLookup] */
+        StandardResponse_AppointmentCheckinLookup_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["AppointmentCheckinLookup"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
         };
         /** StandardResponse[AppointmentLookupResponse] */
         StandardResponse_AppointmentLookupResponse_: {
@@ -2363,11 +2647,32 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** StandardResponse[Drug] */
+        StandardResponse_Drug_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["Drug"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
         /** StandardResponse[LeadResponse] */
         StandardResponse_LeadResponse_: {
             /** Success */
             success: boolean;
             data?: components["schemas"]["LeadResponse"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[AppointmentCheckinLookup]] */
+        StandardResponse_List_AppointmentCheckinLookup__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["AppointmentCheckinLookup"][] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2401,6 +2706,17 @@ export interface components {
             success: boolean;
             /** Data */
             data?: components["schemas"]["Doctor"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[Drug]] */
+        StandardResponse_List_Drug__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["Drug"][] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2637,6 +2953,8 @@ export interface components {
             id: number;
             /** Is Active */
             is_active: boolean;
+            /** Doctor Id */
+            doctor_id?: number | null;
             /**
              * Created At
              * Format: date-time
@@ -2669,6 +2987,8 @@ export interface components {
             role?: string | null;
             /** Is Active */
             is_active?: boolean | null;
+            /** Doctor Id */
+            doctor_id?: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -3118,6 +3438,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_user_to_doctor_auth_users__user_id__link_doctor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkDoctorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_User_"];
                 };
             };
             /** @description Validation Error */
@@ -4170,6 +4525,89 @@ export interface operations {
             };
         };
     };
+    lookup_appointments_appointments_lookup_get: {
+        parameters: {
+            query: {
+                /** @description Phone, appointment code, queue number, or patient code */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_AppointmentCheckinLookup__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_today_appointments_appointments_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_AppointmentCheckinLookup__"];
+                };
+            };
+        };
+    };
+    check_in_appointment_appointments__appointment_id__check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_AppointmentCheckinLookup_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_appointment_appointments__appointment_id__get: {
         parameters: {
             query?: never;
@@ -5170,6 +5608,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardResponse_List_MedicalRecord__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_drugs_drugs__get: {
+        parameters: {
+            query?: {
+                /** @description Tìm theo tên hoặc generic_name */
+                q?: string | null;
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_Drug__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_drug_drugs__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrugCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_Drug_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_drug_drugs__drug_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrugUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_Drug_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_drug_drugs__drug_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
                 };
             };
             /** @description Validation Error */

@@ -89,6 +89,13 @@ async def login(
             access_token = create_access_token(
                 token_data, timedelta(minutes=settings.access_token_expire_minutes)
             )
+            # For the dev "doctor" account, auto-link to the first Doctor row so TASK-UI-08
+            # consultation page works without manual /auth/users/{id}/link-doctor admin calls.
+            dev_doctor_id: Optional[int] = None
+            if form_data.username == "doctor":
+                first_doctor = db.query(models.Doctor).filter(models.Doctor.is_active == True).order_by(models.Doctor.id).first()
+                if first_doctor:
+                    dev_doctor_id = first_doctor.id
             return R.ok({
                 "access_token": access_token,
                 "token_type": "bearer",
@@ -99,6 +106,7 @@ async def login(
                     "email": f"{form_data.username}@kimthanh-clinic.vn",
                     "role": form_data.username,
                     "is_active": True,
+                    "doctor_id": dev_doctor_id,
                     "created_at": datetime.utcnow().isoformat(),
                     "updated_at": None,
                 },
@@ -304,6 +312,54 @@ async def delete_user(
         logger.error("Audit logging failed for users: %s", exc)
 
     return R.ok()
+
+
+@router.post("/users/{user_id}/link-doctor", response_model=schemas.StandardResponse[schemas.User])
+async def link_user_to_doctor(
+    user_id: int,
+    payload: schemas.LinkDoctorRequest,
+    current_user: models.User = Depends(security.require_admin),
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+):
+    """Link a user (role=doctor) to a Doctor row, or pass doctor_id=null to unlink.
+
+    Used by TASK-UI-08 (Consultation) so that the logged-in doctor's appointments / queue
+    can be derived from ``current_user.doctor_id`` instead of a hardcoded ID.
+    """
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        return R.empty()
+
+    if payload.doctor_id is not None:
+        doctor = db.query(models.Doctor).filter(models.Doctor.id == payload.doctor_id).first()
+        if not doctor:
+            raise AppError(E.VALIDATION, "Doctor not found")
+        # Prevent the same doctor from being linked to two users — keeps the mapping 1-to-1.
+        conflict = (
+            db.query(models.User)
+            .filter(models.User.doctor_id == payload.doctor_id, models.User.id != user_id)
+            .first()
+        )
+        if conflict:
+            raise AppError(E.VALIDATION, f"Doctor đã được gắn với user '{conflict.username}'")
+
+    old_doctor_id = user.doctor_id
+    user.doctor_id = payload.doctor_id
+    db.commit()
+    db.refresh(user)
+
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "users", user.id,
+            {"doctor_id": old_doctor_id},
+            {"doctor_id": payload.doctor_id},
+            request,
+        )
+    except Exception as exc:
+        logger.error("Audit logging failed for users link-doctor: %s", exc)
+
+    return R.ok(user)
 
 
 @router.post("/users/{user_id}/reset-password", response_model=schemas.StandardResponse[None])

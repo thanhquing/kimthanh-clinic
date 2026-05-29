@@ -5,6 +5,7 @@ from .appointment import Appointment, AppointmentStatusEnum
 from .billing import Bill, BillItem, Payment, InsuranceClaim, PaymentStatusEnum, PaymentIntent, PaymentIntentStatusEnum
 from .medical_record import MedicalRecord
 from .lead import Lead
+from .drug import Drug
 from backend.core.database import Base
 
 __all__ = [
@@ -38,5 +39,8 @@ __all__ = [
     # Marketing models
     "Lead",
 
+    # Catalog models
+    "Drug",
+
     "Base",
-]  
+]

@@ -1,204 +1,584 @@
 'use client'
 
-import React, { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import toast from 'react-hot-toast'
+import { Check, QrCode, Receipt, Sparkles, X } from 'lucide-react'
+
+import { useAuth } from '@/hooks/use-auth'
 import { useCallNext, useNoShow, useRoomDisplay } from '@/hooks/use-queue'
 import { useQueueWebSocket } from '@/hooks/use-queue-websocket'
+import { usePatientRecords } from '@/hooks/use-records'
+import { appointmentsAPI, recordsAPI, type DrugItem } from '@/lib/api'
+import { getApiErrorMessage } from '@/lib/api-error'
+import { qk } from '@/lib/query-keys'
+import { cn } from '@/lib/utils'
+import { ROUTES } from '@/lib/constants'
+import type { QueuePatientBase } from '@/types'
+
 import QRCodeModal from '@/components/consultation/QRCodeModal'
-import type { QueuePatientBase as QueuePatient } from '@/types'
-import { format } from 'date-fns'
+import { DrugAutocomplete } from '@/components/consultation/DrugAutocomplete'
+import { Icd10Autocomplete } from '@/components/consultation/Icd10Autocomplete'
+
+type TabKey = 'symptoms' | 'history' | 'recent' | 'new'
+
+interface PrescriptionLine {
+  id: string
+  drug_name: string
+  dosage: string
+  frequency: string
+  duration: string
+}
+
+interface FormState {
+  chief_complaint: string
+  diagnosis: string
+  treatment_plan: string
+  prescription: PrescriptionLine[]
+  notes: string
+}
+
+const EMPTY_FORM: FormState = {
+  chief_complaint: '',
+  diagnosis: '',
+  treatment_plan: '',
+  prescription: [],
+  notes: '',
+}
+
+function calcAge(dob: string | null | undefined): number | null {
+  if (!dob) return null
+  const d = new Date(dob)
+  if (Number.isNaN(d.getTime())) return null
+  const diff = Date.now() - d.getTime()
+  return Math.floor(diff / (365.25 * 24 * 3600 * 1000))
+}
+
+function genderLabel(g: string | null | undefined): string {
+  if (g === 'male') return 'Nam'
+  if (g === 'female') return 'Nữ'
+  return g ? 'Khác' : '—'
+}
+
+function formatPrescription(lines: PrescriptionLine[]): string {
+  if (lines.length === 0) return ''
+  return lines
+    .map((l, i) => `${i + 1}. ${l.drug_name} — ${l.dosage} × ${l.frequency} × ${l.duration}`)
+    .join('\n')
+}
 
 export default function ConsultationPage() {
-  const doctorId = '1' // Hardcoded for demo, normally from auth context
-  useQueueWebSocket(doctorId)
+  const router = useRouter()
+  const qc = useQueryClient()
+  const { user, isLoading: authLoading } = useAuth()
 
-  const [isQRModalOpen, setIsQRModalOpen] = useState(false)
-  const [selectedPatient, setSelectedPatient] = useState<QueuePatient | null>(null)
+  const doctorId = user?.doctor_id ? String(user.doctor_id) : null
 
-  const { data, isPending: isLoading } = useRoomDisplay(doctorId)
-  const callNextMutation = useCallNext()
-  const noShowMutation = useNoShow(doctorId)
+  useQueueWebSocket(doctorId ?? '')
+  const { data: roomDisplay, isPending: roomLoading } = useRoomDisplay(doctorId)
+  const callNext = useCallNext()
+  const noShow = useNoShow(doctorId ?? undefined)
 
-  const handleOpenDisplay = () => {
-    window.open(`/display/${doctorId}`, '_blank')
+  const [selectedPatient, setSelectedPatient] = useState<QueuePatientBase | null>(null)
+  const [tab, setTab] = useState<TabKey>('new')
+  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [shareOpen, setShareOpen] = useState(false)
+
+  const currentPatient = roomDisplay?.current_patient ?? null
+  const waitingPatients = roomDisplay?.waiting_patients ?? []
+  const activePatient = selectedPatient ?? currentPatient
+  const isCurrent = activePatient?.appointment_id === currentPatient?.appointment_id && activePatient != null
+
+  // Reset the EHR form whenever the active patient changes.
+  useEffect(() => {
+    setForm({
+      ...EMPTY_FORM,
+      chief_complaint: activePatient?.reason ?? activePatient?.symptoms ?? '',
+    })
+    setTab('new')
+  }, [activePatient?.appointment_id])
+
+  const records = usePatientRecords(activePatient?.patient_pk ?? null)
+  const recentRecords = useMemo(() => (records.data ?? []).slice(0, 10), [records.data])
+
+  const createRecord = useMutation({
+    mutationFn: () => {
+      if (!activePatient?.patient_pk) throw new Error('Thiếu patient_id')
+      if (!doctorId) throw new Error('Tài khoản chưa được gắn với bác sĩ')
+      return recordsAPI.create({
+        patient_id: activePatient.patient_pk,
+        doctor_id: Number(doctorId),
+        visit_date: format(new Date(), 'yyyy-MM-dd'),
+        chief_complaint: form.chief_complaint || undefined,
+        diagnosis: form.diagnosis || undefined,
+        treatment_plan: form.treatment_plan || undefined,
+        prescription: formatPrescription(form.prescription) || undefined,
+        notes: form.notes || undefined,
+      })
+    },
+  })
+
+  const handleAddDrug = (drug: DrugItem) => {
+    setForm((f) => ({
+      ...f,
+      prescription: [
+        ...f.prescription,
+        {
+          id: `${drug.id}-${Date.now()}`,
+          drug_name: drug.name,
+          dosage: drug.default_dosage ?? '',
+          frequency: drug.default_frequency ?? '',
+          duration: drug.default_duration ?? '',
+        },
+      ],
+    }))
   }
 
-  const getDisplayUrl = () => {
-    if (typeof window !== 'undefined') {
-      return `${window.location.origin}/display/${doctorId}`
+  const updateRx = (id: string, field: keyof PrescriptionLine, value: string) => {
+    setForm((f) => ({
+      ...f,
+      prescription: f.prescription.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
+    }))
+  }
+
+  const removeRx = (id: string) => {
+    setForm((f) => ({ ...f, prescription: f.prescription.filter((p) => p.id !== id) }))
+  }
+
+  const saveRecord = async (): Promise<boolean> => {
+    if (!form.diagnosis.trim()) {
+      toast.error('Vui lòng nhập chẩn đoán trước khi lưu hồ sơ.')
+      return false
     }
-    return ''
+    try {
+      await createRecord.mutateAsync()
+      qc.invalidateQueries({ queryKey: qk.records.byPatient(activePatient!.patient_pk!) })
+      toast.success('Đã lưu hồ sơ khám.')
+      return true
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Lưu hồ sơ thất bại.'))
+      return false
+    }
   }
 
-  if (isLoading) return <div className="p-8">Đang tải dữ liệu phòng khám...</div>
+  const finishVisit = async () => {
+    if (!isCurrent || !doctorId) return
+    const ok = await saveRecord()
+    if (!ok) return
+    // Mark appointment COMPLETED and call the next patient via existing queue endpoint.
+    callNext.mutate(doctorId, {
+      onSuccess: () => {
+        setSelectedPatient(null)
+        toast.success('Đã hoàn tất khám và gọi người tiếp theo.')
+      },
+      onError: (err) => toast.error(getApiErrorMessage(err, 'Không thể gọi bệnh nhân tiếp theo.')),
+    })
+  }
 
-  const { current_patient, waiting_patients } = data || {}
-  const displayPatient = selectedPatient || current_patient
+  const createInvoice = async () => {
+    if (!activePatient?.appointment_pk) return
+    const ok = await saveRecord()
+    if (!ok) return
+    // Bill detail/new flow is built in TASK-UI-15; pass appointment id via query so the page can prefill.
+    router.push(`${ROUTES.BILLING}?appointment_id=${activePatient.appointment_pk}`)
+  }
 
-  return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] p-6 bg-slate-50 gap-6">
-      {/* Header */}
-      <div className="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Không gian khám bệnh</h1>
-          <p className="text-slate-500">Quản lý hàng đợi và hồ sơ bệnh nhân</p>
-        </div>
-        <div className="flex gap-3">
-          <button 
-            onClick={() => setIsQRModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 font-medium rounded-lg hover:bg-slate-200 transition-colors"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-            </svg>
-            Chia sẻ màn hình
-          </button>
-          <button 
-            onClick={handleOpenDisplay}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 font-medium rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-              <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-            </svg>
-            Mở xem trước
-          </button>
+  // ── Loading & link-doctor guards ────────────────────────────────────────────
+  if (authLoading) return <div className="p-8 text-slate-500">Đang xác thực…</div>
+
+  if (!doctorId) {
+    return (
+      <div className="p-8">
+        <div className="max-w-md bg-amber-50 border border-amber-200 rounded-2xl p-6">
+          <Sparkles className="w-6 h-6 text-amber-600 mb-2" />
+          <h2 className="font-bold text-amber-900 mb-1">Tài khoản chưa được gắn với bác sĩ</h2>
+          <p className="text-sm text-amber-800">
+            Quản trị viên cần gắn user của bạn với một bác sĩ qua{' '}
+            <code className="bg-amber-100 px-1 rounded">POST /auth/users/{`{id}`}/link-doctor</code>{' '}
+            trước khi vào phòng khám.
+          </p>
         </div>
       </div>
+    )
+  }
 
-      <div className="flex flex-1 gap-6 min-h-0">
-        {/* Left Panel: Active/Selected Patient EHR */}
-        <div className="flex-[0.6] flex flex-col bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-          {displayPatient ? (
-            <div className="flex flex-col h-full">
-              <div className={`p-6 text-white ${displayPatient.appointment_id === current_patient?.appointment_id ? 'bg-blue-600' : 'bg-slate-700'}`}>
-                <div className="flex justify-between items-start mb-4">
-                  <span className="px-3 py-1 bg-white/20 rounded-full text-sm font-medium">
-                    {displayPatient.appointment_id === current_patient?.appointment_id ? 'ĐANG KHÁM' : 'ĐANG CHỜ'}
-                  </span>
-                  <span className="text-xl font-bold">{displayPatient.queue_number || '--'}</span>
-                </div>
-                <h2 className="text-3xl font-bold mb-2">{displayPatient.patient_name}</h2>
-                <div className="flex gap-4 text-blue-100 text-sm">
-                  <span>Giới tính: {displayPatient.gender === 'male' ? 'Nam' : displayPatient.gender === 'female' ? 'Nữ' : 'Khác'}</span>
-                  <span>|</span>
-                  <span>DOB: {displayPatient.date_of_birth ? format(new Date(displayPatient.date_of_birth), 'dd/MM/yyyy') : '--'}</span>
-                  <span>|</span>
-                  <span>Nhóm máu: {displayPatient.blood_group || '--'}</span>
-                </div>
-              </div>
+  return (
+    <main className="p-6 max-w-[1300px] mx-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        {/* ── LEFT 3/5: patient header + tabs + EHR form ───────────────────── */}
+        <section className="lg:col-span-3 space-y-5">
+          <PatientHeader patient={activePatient} isCurrent={isCurrent} />
 
-              <div className="p-6 flex-1 overflow-y-auto space-y-6">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">Lý do khám / Triệu chứng</h3>
-                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                    <p className="text-slate-800 font-medium">{displayPatient.reason || 'Chưa cung cấp'}</p>
-                    {displayPatient.symptoms && (
-                      <p className="text-slate-600 mt-2 text-sm">{displayPatient.symptoms}</p>
-                    )}
-                  </div>
-                </div>
+          <div className="bg-white rounded-2xl border border-slate-200">
+            <div className="flex gap-1 px-3 pt-3 border-b border-slate-200 overflow-x-auto">
+              <TabBtn current={tab} k="symptoms" onClick={setTab}>Triệu chứng</TabBtn>
+              <TabBtn current={tab} k="history" onClick={setTab}>Tiền sử / Dị ứng</TabBtn>
+              <TabBtn current={tab} k="recent" onClick={setTab}>EHR gần đây</TabBtn>
+              <TabBtn current={tab} k="new" onClick={setTab}>📝 Tạo hồ sơ mới</TabBtn>
+            </div>
+            <div className="p-5">
+              {!activePatient && (
+                <div className="text-slate-400 text-sm">Chọn một bệnh nhân ở danh sách chờ để bắt đầu.</div>
+              )}
 
-                <div className="grid grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">Tiền sử bệnh</h3>
-                    <div className="bg-orange-50 p-4 rounded-xl border border-orange-100 text-orange-800 min-h-[100px]">
-                      {displayPatient.medical_history || 'Không ghi nhận'}
+              {activePatient && tab === 'symptoms' && (
+                <p className="text-sm text-slate-700 whitespace-pre-line">
+                  {activePatient.symptoms || activePatient.reason || 'Bệnh nhân chưa cung cấp triệu chứng.'}
+                </p>
+              )}
+
+              {activePatient && tab === 'history' && (
+                <div className="space-y-2 text-sm">
+                  {activePatient.allergies ? (
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-800">
+                      <b>⚠️ Dị ứng:</b> {activePatient.allergies}
                     </div>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">Dị ứng</h3>
-                    <div className="bg-red-50 p-4 rounded-xl border border-red-100 text-red-800 min-h-[100px]">
-                      {displayPatient.allergies || 'Không ghi nhận'}
+                  ) : (
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-600">
+                      Không ghi nhận dị ứng.
                     </div>
+                  )}
+                  <div>
+                    <b>Tiền sử:</b> {activePatient.medical_history || 'Không ghi nhận.'}
                   </div>
-                </div>
-              </div>
-
-              {/* Action Bar */}
-              {displayPatient.appointment_id === current_patient?.appointment_id && (
-                <div className="p-4 border-t border-slate-100 bg-slate-50 flex gap-4">
-                  <button 
-                    onClick={() => callNextMutation.mutate(doctorId, { onSuccess: () => setSelectedPatient(null) })}
-                    disabled={callNextMutation.isPending}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-sm transition-colors disabled:opacity-50"
-                  >
-                    {callNextMutation.isPending ? 'Đang xử lý...' : 'Hoàn tất & Gọi người tiếp theo'}
-                  </button>
                 </div>
               )}
+
+              {activePatient && tab === 'recent' && (
+                <>
+                  {records.isPending ? (
+                    <div className="text-sm text-slate-500">Đang tải lịch sử khám…</div>
+                  ) : recentRecords.length === 0 ? (
+                    <div className="text-sm text-slate-500">Chưa có hồ sơ khám trước đó.</div>
+                  ) : (
+                    <ul className="divide-y divide-slate-100 text-sm">
+                      {recentRecords.map((r) => (
+                        <li key={r.id} className="py-3 flex justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-900 truncate">{r.diagnosis}</div>
+                            <div className="text-xs text-slate-500 truncate">
+                              {r.chief_complaint || r.treatment_plan || '—'}
+                            </div>
+                          </div>
+                          <span className="text-xs text-slate-500 whitespace-nowrap">
+                            {format(new Date(r.visit_date), 'dd/MM/yyyy')}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+
+              {activePatient && tab === 'new' && (
+                <NewRecordForm
+                  form={form}
+                  setForm={setForm}
+                  onAddDrug={handleAddDrug}
+                  onUpdateRx={updateRx}
+                  onRemoveRx={removeRx}
+                />
+              )}
             </div>
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-400">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-20 w-20 mb-4 opacity-20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-              <p className="text-lg font-medium">Chưa có bệnh nhân nào đang khám</p>
+          </div>
+
+          {/* Sticky action bar */}
+          {activePatient && isCurrent && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex gap-3 sticky bottom-4 shadow-lg z-10">
+              <button
+                onClick={finishVisit}
+                disabled={createRecord.isPending || callNext.isPending}
+                className="flex-1 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2"
+              >
+                <Check className="w-5 h-5" />
+                {createRecord.isPending || callNext.isPending ? 'Đang xử lý…' : 'Hoàn tất khám & Gọi tiếp theo'}
+              </button>
+              <button
+                onClick={createInvoice}
+                disabled={createRecord.isPending}
+                className="px-5 bg-white border border-slate-300 hover:border-slate-400 font-semibold rounded-xl flex items-center gap-2"
+              >
+                <Receipt className="w-4 h-4" />
+                Tạo hoá đơn
+              </button>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Right Panel: Waiting List */}
-        <div className="flex-[0.4] bg-white rounded-2xl shadow-sm border border-slate-100 flex flex-col overflow-hidden">
-          <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-            <h2 className="font-bold text-slate-800">Danh sách chờ ({waiting_patients?.length || 0})</h2>
-            {(waiting_patients?.length ?? 0) > 0 && (
-              <button 
-                onClick={() => {
-                  if(!current_patient) callNextMutation.mutate(doctorId, { onSuccess: () => setSelectedPatient(null) })
-                }}
-                className="text-sm px-3 py-1 bg-green-100 text-green-700 rounded-lg font-medium hover:bg-green-200"
+        {/* ── RIGHT 2/5: waiting queue ─────────────────────────────────────── */}
+        <aside className="lg:col-span-2 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-bold">
+                Đang chờ <span className="text-slate-400 text-sm">({waitingPatients.length})</span>
+              </h3>
+              <button
+                onClick={() => setShareOpen(true)}
+                className="text-xs flex items-center gap-1 px-3 py-1.5 bg-slate-900 text-white rounded-lg hover:bg-slate-800"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                Chia sẻ TV
+              </button>
+            </div>
+            {roomLoading ? (
+              <div className="text-sm text-slate-500 py-4">Đang tải hàng đợi…</div>
+            ) : waitingPatients.length === 0 ? (
+              <div className="text-sm text-slate-500 py-4">Không có người chờ.</div>
+            ) : (
+              <ul className="space-y-2">
+                {waitingPatients.map((p) => {
+                  const isPriority = p.queue_type === 'PRIORITY'
+                  const selected = selectedPatient?.appointment_id === p.appointment_id
+                  return (
+                    <li
+                      key={p.appointment_id}
+                      onClick={() => setSelectedPatient(p as QueuePatientBase)}
+                      className={cn(
+                        'flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors',
+                        selected
+                          ? 'border-blue-400 bg-blue-50'
+                          : isPriority
+                            ? 'border-amber-300 bg-amber-50 hover:bg-amber-100'
+                            : 'border-slate-200 hover:bg-slate-50',
+                      )}
+                    >
+                      <div className={cn('font-mono font-bold', isPriority ? 'text-amber-700' : 'text-slate-700')}>
+                        {p.queue_number ?? '—'}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-sm truncate">{p.patient_name}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {p.check_in_time ? `CI ${format(new Date(p.check_in_time), 'HH:mm')}` : 'Chưa CI'}{' '}
+                          · {isPriority ? 'Ưu tiên' : 'Bình thường'}
+                        </div>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (confirm(`Đánh dấu ${p.patient_name} không có mặt?`)) {
+                            noShow.mutate(p.appointment_id)
+                          }
+                        }}
+                        className="text-xs text-slate-400 hover:text-red-600"
+                      >
+                        Bỏ qua
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {!currentPatient && waitingPatients.length > 0 && (
+              <button
+                onClick={() => callNext.mutate(doctorId)}
+                disabled={callNext.isPending}
+                className="mt-3 w-full text-sm px-3 py-2 bg-green-100 text-green-800 rounded-lg font-medium hover:bg-green-200 disabled:opacity-60"
               >
                 Gọi người đầu tiên
               </button>
             )}
           </div>
-          
-          <div className="flex-1 overflow-y-auto p-2">
-            {(waiting_patients?.length ?? 0) > 0 ? (
-              <div className="space-y-2">
-                {(waiting_patients ?? []).map((patient: QueuePatient) => (
-                  <div 
-                    key={patient.appointment_id}
-                    onClick={() => setSelectedPatient(patient)}
-                    className={`p-3 rounded-xl border cursor-pointer transition-colors ${
-                      selectedPatient?.appointment_id === patient.appointment_id 
-                        ? 'border-blue-400 bg-blue-50' 
-                        : 'border-slate-100 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex justify-between items-start mb-1">
-                      <span className="font-bold text-slate-800 text-lg">{patient.queue_number || '--'}</span>
-                      {patient.queue_type === 'PRIORITY' && (
-                        <span className="text-[10px] px-2 py-0.5 bg-red-100 text-red-600 font-bold rounded">ƯU TIÊN</span>
-                      )}
-                    </div>
-                    <div className="font-medium text-slate-700 mb-2">{patient.patient_name}</div>
-                    <div className="flex gap-2">
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          if(confirm('Bệnh nhân không có mặt?')) noShowMutation.mutate(patient.appointment_id)
-                        }}
-                        className="text-xs px-2 py-1 bg-slate-100 text-slate-600 rounded hover:bg-slate-200"
-                      >
-                        Bỏ qua (No show)
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+        </aside>
+      </div>
+
+      <QRCodeModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        url={typeof window !== 'undefined' ? `${window.location.origin}/display/${doctorId}` : ''}
+      />
+    </main>
+  )
+}
+
+// ── Subcomponents ─────────────────────────────────────────────────────────────
+
+function TabBtn({
+  current,
+  k,
+  onClick,
+  children,
+}: {
+  current: TabKey
+  k: TabKey
+  onClick: (k: TabKey) => void
+  children: React.ReactNode
+}) {
+  const active = current === k
+  return (
+    <button
+      onClick={() => onClick(k)}
+      className={cn(
+        'px-4 py-2.5 text-sm font-medium whitespace-nowrap',
+        active ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-600 hover:text-slate-900',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function PatientHeader({ patient, isCurrent }: { patient: QueuePatientBase | null; isCurrent: boolean }) {
+  if (!patient) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 text-slate-500">
+        Chưa có bệnh nhân được chọn.
+      </div>
+    )
+  }
+  const age = calcAge(patient.date_of_birth)
+  const isPriority = patient.queue_type === 'PRIORITY'
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-6">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="font-mono text-5xl font-extrabold text-blue-600">{patient.queue_number ?? '—'}</div>
+            {isPriority && (
+              <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-bold bg-amber-100 text-amber-700">
+                ⚡ ƯU TIÊN
+              </span>
+            )}
+          </div>
+          <div className="mt-2 text-xl font-bold">{patient.patient_name}</div>
+          <div className="text-sm text-slate-500">
+            {genderLabel(patient.gender)}
+            {age !== null && ` · ${age} tuổi`}
+            {patient.blood_group && ` · Nhóm máu ${patient.blood_group}`}
+            {patient.phone && ` · ${patient.phone}`}
+          </div>
+        </div>
+        <div className="text-right text-xs text-slate-500">
+          {patient.check_in_time && <div>Check-in: {format(new Date(patient.check_in_time), 'HH:mm')}</div>}
+          <div className="mt-1 flex items-center justify-end gap-2">
+            {isCurrent ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-emerald-600 font-medium">Đang khám</span>
+              </>
             ) : (
-              <div className="p-8 text-center text-slate-400">Không có người chờ</div>
+              <span className="text-slate-500">Đang chờ</span>
             )}
           </div>
         </div>
       </div>
+    </div>
+  )
+}
 
-      <QRCodeModal 
-        isOpen={isQRModalOpen} 
-        onClose={() => setIsQRModalOpen(false)} 
-        url={getDisplayUrl()} 
-      />
+interface NewRecordFormProps {
+  form: FormState
+  setForm: React.Dispatch<React.SetStateAction<FormState>>
+  onAddDrug: (drug: DrugItem) => void
+  onUpdateRx: (id: string, field: keyof PrescriptionLine, value: string) => void
+  onRemoveRx: (id: string) => void
+}
+
+function NewRecordForm({ form, setForm, onAddDrug, onUpdateRx, onRemoveRx }: NewRecordFormProps) {
+  return (
+    <div>
+      <div className="grid md:grid-cols-2 gap-3">
+        <label className="block md:col-span-2">
+          <span className="text-sm font-medium">Lý do khám (chief complaint)</span>
+          <input
+            className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+            value={form.chief_complaint}
+            onChange={(e) => setForm((f) => ({ ...f, chief_complaint: e.target.value }))}
+          />
+        </label>
+        <label className="block md:col-span-2">
+          <span className="text-sm font-medium">Chẩn đoán *</span>
+          <Icd10Autocomplete
+            value={form.diagnosis}
+            onChange={(v) => setForm((f) => ({ ...f, diagnosis: v }))}
+          />
+        </label>
+        <label className="block md:col-span-2">
+          <span className="text-sm font-medium">Kế hoạch điều trị</span>
+          <textarea
+            rows={2}
+            className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+            value={form.treatment_plan}
+            onChange={(e) => setForm((f) => ({ ...f, treatment_plan: e.target.value }))}
+          />
+        </label>
+      </div>
+
+      <div className="mt-4">
+        <div className="flex justify-between items-center mb-2 gap-3 flex-wrap">
+          <span className="text-sm font-medium">Đơn thuốc</span>
+          <div className="flex-1 max-w-sm">
+            <DrugAutocomplete onPick={onAddDrug} />
+          </div>
+        </div>
+        <table className="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+          <thead className="bg-slate-50 text-xs text-slate-500">
+            <tr>
+              <th className="text-left p-2">Thuốc</th>
+              <th className="text-left p-2">Liều</th>
+              <th className="text-left p-2">Tần suất</th>
+              <th className="text-left p-2">Thời gian</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {form.prescription.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="p-3 text-xs text-slate-400 text-center">
+                  Chưa kê thuốc. Tìm thuốc ở ô bên trên để thêm.
+                </td>
+              </tr>
+            ) : (
+              form.prescription.map((line) => (
+                <tr key={line.id} className="border-t border-slate-200">
+                  <td className="p-2 font-medium">{line.drug_name}</td>
+                  <td className="p-2">
+                    <input
+                      className="w-full border border-slate-200 rounded px-2 py-1 text-xs"
+                      value={line.dosage}
+                      onChange={(e) => onUpdateRx(line.id, 'dosage', e.target.value)}
+                    />
+                  </td>
+                  <td className="p-2">
+                    <input
+                      className="w-full border border-slate-200 rounded px-2 py-1 text-xs"
+                      value={line.frequency}
+                      onChange={(e) => onUpdateRx(line.id, 'frequency', e.target.value)}
+                    />
+                  </td>
+                  <td className="p-2">
+                    <input
+                      className="w-full border border-slate-200 rounded px-2 py-1 text-xs"
+                      value={line.duration}
+                      onChange={(e) => onUpdateRx(line.id, 'duration', e.target.value)}
+                    />
+                  </td>
+                  <td className="p-2 text-right">
+                    <button
+                      onClick={() => onRemoveRx(line.id)}
+                      className="text-slate-400 hover:text-red-600"
+                      aria-label="Xoá thuốc"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <label className="block mt-4">
+        <span className="text-sm font-medium">Ghi chú nội bộ</span>
+        <textarea
+          rows={2}
+          className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+          value={form.notes}
+          onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+        />
+      </label>
     </div>
   )
 }

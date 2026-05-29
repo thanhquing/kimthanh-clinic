@@ -308,6 +308,30 @@ export const inventoryAPI = {
     apiClient.delete(`/inventory/${id}`).then((res) => res.data),
 }
 
+// ── Drugs ─────────────────────────────────────────────────────────────────────
+
+export interface DrugItem {
+  id: number
+  name: string
+  generic_name: string | null
+  form: string | null
+  strength: string | null
+  unit: string | null
+  default_dosage: string | null
+  default_frequency: string | null
+  default_duration: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string | null
+}
+
+export const drugsAPI = {
+  search: (q?: string, limit = 20): Promise<DrugItem[]> =>
+    apiClient
+      .get<DrugItem[]>('/drugs/', { params: { q: q || undefined, limit } })
+      .then((res) => res.data as DrugItem[]),
+}
+
 // ── Medical Records ───────────────────────────────────────────────────────────
 
 export const recordsAPI = {

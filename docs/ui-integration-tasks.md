@@ -43,7 +43,7 @@
 | TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟢 DONE | P3 |
 | TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟢 DONE | P3 |
 | TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🟢 DONE | P1 |
-| TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟡 PARTIAL | P1 |
+| TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟢 DONE | P1 |
 | TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟡 PARTIAL | P1 |
 | TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🔴 MISSING | P1 |
 | TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟡 PARTIAL | P2 |
@@ -172,17 +172,22 @@
 
 ---
 
-### TASK-UI-08 — Consultation (bác sĩ workspace) [🟡 PARTIAL]
+### TASK-UI-08 — Consultation (bác sĩ workspace) [🟢 DONE]
+
 - **Mock**: `consultation.html`
 - **Route**: `/dashboard/consultation`
 - **UI scope**: 3/5+2/5 layout. LEFT: current patient + 4 tabs (Triệu chứng / Tiền sử-Dị ứng / EHR gần đây / Tạo hồ sơ mới) + form EHR + sticky bottom. RIGHT: waiting queue + Share TV.
-- **API/DB scope**: `GET /admin/queue/room-display`, `POST /admin/queue/call-next`, `POST /medical-records`, `PUT /appointments/{id}/status` (đã có). `GET /drugs?q=` autocomplete (chưa có — table `drugs` + seed VN). ICD-10 static JSON hoặc endpoint `GET /icd10?q=`.
-- **Pending**:
-  - [ ] FE: bỏ hardcode `doctorId='1'` — lấy từ `useAuth()`.
-  - [ ] FE: 4 tabs theo mock + form EHR đầy đủ.
-  - [ ] BE: table `drugs` + seed danh mục cơ bản VN + endpoint `GET /drugs?q=`.
-  - [ ] FE: ICD-10 autocomplete (static JSON đặt trong `frontend/public/data/icd10.json`).
-  - [ ] FE: sticky bottom "Hoàn tất khám" + "Tạo hoá đơn" → navigate `/dashboard/billing/new?appointment_id=`.
+- **API/DB scope**: `GET /admin/queue/room-display`, `POST /admin/queue/call-next`, `POST /medical-records` (đã có). Mới: bảng `drugs` + `GET /drugs?q=` autocomplete; `users.doctor_id` FK + `POST /auth/users/{id}/link-doctor`; ICD-10 static JSON.
+- **Done**:
+  - [x] BE: model `Drug` + bảng `drugs` + migration `b8e2c4a1f3d7` (idempotent); router `/drugs` (GET search, POST/PUT/DELETE admin); seed `backend/seed_drugs.py` 22 thuốc VN phổ biến (Paracetamol, Amoxicillin, Bromhexin, Metformin, …).
+  - [x] BE: thêm `users.doctor_id` (nullable FK → `doctors.id`) cùng migration trên; `models.User.doctor` relationship; schema `User` lộ `doctor_id`; admin endpoint `POST /auth/users/{id}/link-doctor` (validate doctor tồn tại, đảm bảo 1-1 mapping, audit).
+  - [x] BE: mở rộng `QueuePatientBase` (`appointment_pk`, `patient_pk`) để FE có thể tạo medical record + invoice mà không cần lookup riêng. `routers/queue.py` populate cả 2 trường.
+  - [x] FE: rewrite `src/app/dashboard/consultation/page.tsx` — bỏ `doctorId='1'`, lấy từ `useAuth().user.doctor_id`; guard "Tài khoản chưa được gắn với bác sĩ" cho doctor chưa link.
+  - [x] FE: 4 tabs đúng mock — Triệu chứng / Tiền sử-Dị ứng / EHR gần đây (fetch `usePatientRecords`) / 📝 Tạo hồ sơ mới (form với chief_complaint + ICD-10 diagnosis + treatment_plan + dynamic prescription table + notes).
+  - [x] FE: ICD-10 autocomplete (`Icd10Autocomplete`) đọc từ `/public/data/icd10.json` (40 mã phổ biến VN); drug autocomplete (`DrugAutocomplete`) wire `drugsAPI.search` + auto-fill liều/tần suất/thời gian từ defaults.
+  - [x] FE: sticky bottom 2 nút — "Hoàn tất khám & Gọi tiếp theo" (`createRecord` → `callNext`) và "Tạo hoá đơn" (`createRecord` → navigate `/dashboard/billing?appointment_id=...`); validation chẩn đoán bắt buộc trước khi lưu.
+  - [x] FE: type augment `User.doctor_id` + `QueuePatientBase.appointment_pk/patient_pk` + manual `RoomDisplayResponse` override (chờ `npm run gen:types`).
+- **Note**: Sau khi BE prod chạy migration `b8e2c4a1f3d7`, admin cần gọi `POST /auth/users/{user_id}/link-doctor` với body `{"doctor_id": N}` cho từng user role=doctor. UI admin để link nằm trong scope TASK-UI-19 (Settings → Users).
 
 ---
 

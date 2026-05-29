@@ -77,10 +77,9 @@ services:
       - ./frontend:/app
       - /app/node_modules
       - /app/.next
-      - ./scripts/frontend-entrypoint.sh:/app/frontend-entrypoint.sh:ro
     ports:
       - "3000:3000"
-    command: sh /app/frontend-entrypoint.sh
+    command: sh /app/scripts/frontend-entrypoint.sh
     depends_on:
       backend:
         condition: service_healthy

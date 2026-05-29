@@ -50,6 +50,8 @@ def get_room_display(doctor_id: int, db: Session = Depends(get_db)):
         patient_full_name = f"{appt.patient.last_name} {appt.patient.first_name}".strip()
         queue_patient = QueuePatientBase(
             appointment_id=appt.appointment_id,
+            appointment_pk=appt.id,
+            patient_pk=appt.patient_id,
             patient_name=patient_full_name,
             queue_number=appt.queue_number,
             queue_type=appt.queue_type,
@@ -128,6 +130,8 @@ def call_next_patient(
         next_appt.status = AppointmentStatusEnum.IN_PROGRESS
         next_patient = QueuePatientBase(
             appointment_id=next_appt.appointment_id,
+            appointment_pk=next_appt.id,
+            patient_pk=next_appt.patient_id,
             patient_name=f"{next_appt.patient.last_name} {next_appt.patient.first_name}".strip(),
             queue_number=next_appt.queue_number,
             queue_type=next_appt.queue_type,
