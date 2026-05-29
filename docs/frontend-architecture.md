@@ -134,7 +134,9 @@ frontend/
 │   │   ├── use-doctors.ts
 │   │   └── use-patients.ts
 │   └── types/                      # TypeScript type definitions
-│       └── api.ts
+│       ├── schema.d.ts              # Auto-generated from backend OpenAPI — DO NOT EDIT
+│       ├── index.ts                 # Clean re-exports + frontend-only types (import from here)
+│       └── api.ts                   # Legacy manual types — being phased out
 ├── .gitignore
 ├── components.json                 # shadcn/ui config
 ├── Dockerfile.dev
@@ -315,7 +317,7 @@ hooks/
 import { patientsAPI } from '@/lib/api'
 import { qk } from '@/lib/query-keys'
 import { createResourceHooks } from './use-resource'
-import type { Patient, PatientCreate, PatientUpdate, PatientSearchParams } from '@/types/api'
+import type { Patient, PatientCreate, PatientUpdate, PatientSearchParams } from '@/types'
 
 const hooks = createResourceHooks<Patient, Patient[], PatientSearchParams, PatientCreate, PatientUpdate>(
   patientsAPI,
@@ -429,38 +431,35 @@ Sử dụng `framer-motion` cho animations:
 ## 10. API Integration
 
 ### HTTP Client
-- **axios** cho HTTP requests
-- Base URL được config qua environment variables
-- Interceptors cho auth token injection
 
-### Type Definitions
-```typescript
-// types/api.ts
-interface Patient {
-  id: number;
-  patient_id: string;
-  first_name: string;
-  last_name: string;
-  date_of_birth: string;
-  gender: 'male' | 'female' | 'other';
-  blood_group?: string;
-  address: string;
-  phone: string;
-  email?: string;
-  // ...
-}
+- **axios** cho HTTP requests, base URL qua `NEXT_PUBLIC_API_URL`
+- `apiClient` — có auth interceptor (tất cả authenticated endpoints)
+- `publicClient` — không có auth (chỉ `/public/*`)
+- Response interceptor tự **unwrap `StandardResponse` envelope**: caller nhận thẳng `data`, không phải `{ success, data, error_code, message }`
+- Khi `success: false`, interceptor throw `ApiError` với `.errorCode` — dùng `getErrorKey(err.errorCode)` + `t()` để hiển thị lỗi bằng ngôn ngữ đang chọn
 
-interface Doctor {
-  id: number;
-  doctor_id: string;
-  first_name: string;
-  last_name: string;
-  specialization: string;
-  qualification: string;
-  license_number: string;
-  // ...
-}
+### Type Generation — `npm run gen:types`
+
+Tất cả entity types được **auto-generate từ backend OpenAPI schema**, không viết tay:
+
+```bash
+# Cần backend đang chạy (docker compose up hoặc uvicorn trực tiếp)
+npm run gen:types
 ```
+
+Flow:
+
+1. `curl` fetch `http://localhost:8000/openapi.json` → `/tmp/openapi.json`
+2. `openapi-typescript` generate → `src/types/schema.d.ts` (**đừng edit file này**)
+3. `src/types/index.ts` re-export clean aliases — **luôn import từ đây**:
+
+```typescript
+import type { Patient, PatientCreate, Doctor, Appointment } from '@/types'
+```
+
+**Khi nào cần chạy lại `gen:types`:** mỗi khi backend thêm/đổi field, endpoint mới, hoặc schema Pydantic thay đổi. Commit `schema.d.ts` vào git sau khi generate.
+
+`src/types/api.ts` là file cũ (manual), đang được phase out — không thêm type mới vào đó.
 
 ---
 

@@ -1,93 +1,212 @@
 """
-Simple in-memory rate limiter for protecting API endpoints against abuse.
-Uses a sliding-window algorithm per IP address.
+Rate limiter with Redis backend (shared across all workers) and in-memory fallback.
+
+Architecture:
+- Redis mode (REDIS_ENABLED=True): uses INCR + EXPIRE — atomic, works across multiple workers/processes
+- Fallback mode: sliding-window in-memory dict — single-process only, resets on restart
+- Same interface for both, transparent to callers
 """
+import logging
 import time
 from collections import defaultdict
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+logger = logging.getLogger(__name__)
 
-class RateLimiter:
-    """In-memory sliding-window rate limiter per client IP."""
+# ---------------------------------------------------------------------------
+# In-memory fallback (single-process, sliding window)
+# ---------------------------------------------------------------------------
 
-    def __init__(self, requests_per_minute: int = 60, burst: int = 100):
-        self.requests_per_minute = requests_per_minute
-        self.burst = burst
+class _InMemoryLimiter:
+    def __init__(self, requests_per_window: int, window_seconds: int):
+        self.requests_per_window = requests_per_window
+        self.window_seconds = window_seconds
         self._window: Dict[str, list[float]] = defaultdict(list)
 
-    def _clean_window(self, key: str, now: float) -> None:
-        """Remove entries older than 60 seconds for the given key."""
-        cutoff = now - 60
+    def _clean(self, key: str, now: float) -> None:
+        cutoff = now - self.window_seconds
         self._window[key] = [t for t in self._window[key] if t > cutoff]
 
-    def _global_cleanup(self, now: float) -> None:
-        """Remove all keys that have no entries or whose latest entry is older than 60 seconds."""
-        cutoff = now - 60
-        keys_to_remove = [
-            key for key, timestamps in self._window.items()
-            if not timestamps or timestamps[-1] < cutoff
-        ]
-        for key in keys_to_remove:
-            del self._window[key]
-
     def is_allowed(self, key: str) -> Tuple[bool, int]:
-        """Return (allowed, remaining_requests)."""
         now = time.time()
-        self._clean_window(key, now)
+        self._clean(key, now)
 
-        # Periodic global cleanup (if too many IPs tracked)
-        if len(self._window) > 1000:
-            self._global_cleanup(now)
+        # Periodic global cleanup to prevent unbounded memory growth under DDoS
+        if len(self._window) > 5000:
+            cutoff = now - self.window_seconds
+            stale = [k for k, ts in self._window.items() if not ts or ts[-1] < cutoff]
+            for k in stale:
+                del self._window[k]
 
         count = len(self._window[key])
-
-        if count >= self.burst:
+        if count >= self.requests_per_window:
             return False, 0
 
-        if count >= self.requests_per_minute:
-            # Still allow up to burst limit
-            remaining = self.burst - count - 1
-        else:
-            remaining = self.requests_per_minute - count - 1
-
         self._window[key].append(now)
+        remaining = self.requests_per_window - count - 1
         return True, max(remaining, 0)
 
 
+# ---------------------------------------------------------------------------
+# Redis backend (multi-process safe, uses fixed-window INCR+EXPIRE)
+# ---------------------------------------------------------------------------
+
+class _RedisLimiter:
+    def __init__(self, requests_per_window: int, window_seconds: int, prefix: str):
+        self.requests_per_window = requests_per_window
+        self.window_seconds = window_seconds
+        self.prefix = prefix
+        self._client: Optional[object] = None
+
+    def _get_client(self):
+        if self._client is not None:
+            return self._client
+        try:
+            import redis as redis_lib
+            from backend.core.config import settings
+            self._client = redis_lib.Redis(
+                host=settings.REDIS_HOST,
+                port=settings.REDIS_PORT,
+                password=settings.REDIS_PASSWORD,
+                db=settings.REDIS_DB,
+                ssl=settings.REDIS_SSL,
+                socket_connect_timeout=1,
+                socket_timeout=1,
+                decode_responses=True,
+            )
+            self._client.ping()
+        except Exception as exc:
+            logger.warning("Redis unavailable (%s) — rate limiter falling back to in-memory", exc)
+            self._client = None
+        return self._client
+
+    def is_allowed(self, key: str) -> Tuple[bool, int]:
+        client = self._get_client()
+        if client is None:
+            # Redis down — fail open (allow request, don't block legitimate traffic)
+            return True, self.requests_per_window
+
+        redis_key = f"rl:{self.prefix}:{key}"
+        try:
+            pipe = client.pipeline()
+            pipe.incr(redis_key)
+            pipe.ttl(redis_key)
+            count, ttl = pipe.execute()
+
+            # Set expiry only on first request in this window
+            if ttl == -1:
+                client.expire(redis_key, self.window_seconds)
+
+            if count > self.requests_per_window:
+                return False, 0
+
+            remaining = self.requests_per_window - count
+            return True, max(remaining, 0)
+        except Exception as exc:
+            logger.warning("Redis error in rate limiter (%s) — failing open", exc)
+            # Redis error — fail open
+            return True, self.requests_per_window
+
+
+# ---------------------------------------------------------------------------
+# Unified limiter — picks Redis or in-memory based on settings
+# ---------------------------------------------------------------------------
+
+def _make_limiter(requests_per_window: int, window_seconds: int, prefix: str):
+    """Return Redis limiter if enabled, otherwise in-memory fallback."""
+    try:
+        from backend.core.config import settings
+        if settings.REDIS_ENABLED:
+            return _RedisLimiter(requests_per_window, window_seconds, prefix)
+    except Exception:
+        pass
+    return _InMemoryLimiter(requests_per_window, window_seconds)
+
+
+# ---------------------------------------------------------------------------
+# Middleware — global rate limit applied to every request
+# ---------------------------------------------------------------------------
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """FastAPI middleware that applies rate limiting per client IP."""
+    """Apply a per-IP rate limit to every request except health/docs endpoints."""
+
+    _SKIP_PATHS = {"/health", "/docs", "/redoc", "/openapi.json"}
 
     def __init__(self, app, requests_per_minute: int = 60, burst: int = 100):
         super().__init__(app)
-        self.limiter = RateLimiter(
-            requests_per_minute=requests_per_minute, burst=burst
+        # Use burst as the effective window limit (matches original behaviour)
+        self._limiter = _make_limiter(
+            requests_per_window=burst,
+            window_seconds=60,
+            prefix="global",
         )
 
     async def dispatch(self, request: Request, call_next) -> Response:
-        # Skip rate limiting for health check and docs
-        if request.url.path in ("/health", "/docs", "/redoc", "/openapi.json"):
+        if request.url.path in self._SKIP_PATHS:
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "unknown"
-        allowed, remaining = self.limiter.is_allowed(client_ip)
+        allowed, remaining = self._limiter.is_allowed(client_ip)
 
         if not allowed:
             return JSONResponse(
                 status_code=429,
                 content={
-                    "message": "Too many requests. Please try again later.",
+                    "success": False,
                     "error_code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Please try again later.",
+                    "data": None,
                 },
-                headers={
-                    "Retry-After": "60",
-                    "X-RateLimit-Remaining": "0",
-                },
+                headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
             )
 
         response = await call_next(request)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
         return response
+
+
+# ---------------------------------------------------------------------------
+# Per-endpoint limiters
+# ---------------------------------------------------------------------------
+
+# Login: 5 attempts / IP / minute — strict brute-force protection
+_login_limiter = _make_limiter(requests_per_window=5, window_seconds=60, prefix="login")
+
+# Public booking: 10 submissions / IP / minute
+_booking_limiter = _make_limiter(requests_per_window=10, window_seconds=60, prefix="booking")
+
+
+def check_login_rate_limit(request: Request) -> None:
+    """FastAPI dependency — enforces login-specific rate limit (5/min/IP)."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = _login_limiter.is_allowed(client_ip)
+    if not allowed:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error_code": "RATE_LIMIT_EXCEEDED",
+                "message": "Quá nhiều lần đăng nhập. Vui lòng thử lại sau 1 phút.",
+            },
+            headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
+        )
+
+
+def check_booking_rate_limit(request: Request) -> None:
+    """FastAPI dependency — enforces public booking rate limit (10/min/IP)."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = _booking_limiter.is_allowed(client_ip)
+    if not allowed:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error_code": "RATE_LIMIT_EXCEEDED",
+                "message": "Quá nhiều yêu cầu đặt lịch. Vui lòng thử lại sau 1 phút.",
+            },
+            headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
+        )

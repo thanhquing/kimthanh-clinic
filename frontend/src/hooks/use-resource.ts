@@ -10,8 +10,8 @@ export interface ResourceAPI<T, TList, TParams, TCreate, TUpdate> {
   getAll: (params?: TParams) => Promise<TList>
   getById?: (id: string) => Promise<T>
   create: (data: TCreate) => Promise<T>
-  update: (id: string, data: TUpdate) => Promise<T>
-  delete: (id: string) => Promise<unknown>
+  update: (id: string | number, data: TUpdate) => Promise<T>
+  delete: (id: string | number) => Promise<unknown>
 }
 
 export interface ResourceKeys {
@@ -77,10 +77,10 @@ export function createResourceHooks<
     })
   }
 
-  function useUpdate(): UseMutationResult<T, unknown, { id: string; data: TUpdate }> {
+  function useUpdate(): UseMutationResult<T, unknown, { id: string | number; data: TUpdate }> {
     const qc = useQueryClient()
     return useMutation({
-      mutationFn: ({ id, data }: { id: string; data: TUpdate }) => api.update(id, data),
+      mutationFn: ({ id, data }: { id: string | number; data: TUpdate }) => api.update(id, data),
       onSuccess: (_result, variables) => {
         qc.invalidateQueries({ queryKey: keys.all })
         qc.invalidateQueries({ queryKey: keys.detail(variables.id) })
@@ -88,10 +88,10 @@ export function createResourceHooks<
     })
   }
 
-  function useDelete(): UseMutationResult<unknown, unknown, string> {
+  function useDelete(): UseMutationResult<unknown, unknown, string | number> {
     const qc = useQueryClient()
     return useMutation({
-      mutationFn: (id: string) => api.delete(id),
+      mutationFn: (id: string | number) => api.delete(id),
       onSuccess: (_result, id) => {
         qc.invalidateQueries({ queryKey: keys.all })
         qc.removeQueries({ queryKey: keys.detail(id) })

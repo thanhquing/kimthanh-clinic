@@ -10,84 +10,46 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ 
-    className, 
-    variant = 'primary', 
-    size = 'md', 
-    loading = false,
-    icon,
-    iconPosition = 'left',
-    children, 
-    disabled,
-    ...props 
-  }, ref) => {
-    const baseClasses = [
-      'btn',
-      'focus-ring',
-      'animate-scale-in',
-      'font-medium',
-      'transition-all',
-      'duration-200',
-      'ease-out',
-      'select-none',
-      'touch-manipulation'
-    ];
+  ({ className, variant = 'primary', size = 'md', loading = false, icon, iconPosition = 'left', children, disabled, ...props }, ref) => {
+    const base = 'inline-flex items-center justify-center rounded-lg font-semibold cursor-pointer border transition-colors duration-150 select-none whitespace-nowrap';
 
-    const variantClasses = {
-      primary: 'btn-primary',
-      secondary: 'btn-secondary',
-      ghost: 'btn-ghost',
-      outline: [
-        'bg-transparent',
-        'border',
-        'border-current',
-        'text-foreground',
-        'hover:bg-muted',
-        'hover:border-primary'
-      ],
-      destructive: [
-        'bg-red-500',
-        'text-white',
-        'hover:bg-red-600',
-        'focus:ring-red-500'
-      ]
+    const variants: Record<string, string> = {
+      primary:     'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white border-blue-600',
+      secondary:   'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200',
+      ghost:       'bg-transparent hover:bg-slate-100 text-slate-600 border-slate-300',
+      outline:     'bg-transparent hover:bg-slate-50 text-slate-800 border-slate-300 hover:border-slate-400',
+      destructive: 'bg-red-600 hover:bg-red-700 text-white border-red-600',
     };
 
-    const sizeClasses = {
-      sm: 'px-3 py-1.5 text-sm',
-      md: 'px-4 py-2 text-base',
-      lg: 'px-6 py-3 text-lg'
+    const sizes: Record<string, string> = {
+      sm: 'px-3 py-1.5 text-sm gap-1.5',
+      md: 'px-4 py-2 text-sm gap-2',
+      lg: 'px-5 py-3 text-base gap-2',
     };
-
-    const classes = cn(
-      baseClasses,
-      variantClasses[variant],
-      sizeClasses[size],
-      loading && 'opacity-75 cursor-not-allowed',
-      disabled && 'opacity-50 cursor-not-allowed',
-      className
-    );
 
     return (
       <button
         ref={ref}
-        className={classes}
+        className={cn(
+          base,
+          variants[variant],
+          sizes[size],
+          (loading || disabled) && 'opacity-60 cursor-not-allowed',
+          className,
+        )}
         disabled={disabled || loading}
         {...props}
       >
         {loading && (
-          <div className="loading-spinner mr-2" />
+          <svg className="animate-spin h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+          </svg>
         )}
-        
-        {!loading && icon && iconPosition === 'left' && (
-          <span className="mr-2">{icon}</span>
-        )}
-        
+
+        {!loading && icon && iconPosition === 'left' && <span className="shrink-0">{icon}</span>}
         {children}
-        
-        {!loading && icon && iconPosition === 'right' && (
-          <span className="ml-2">{icon}</span>
-        )}
+        {!loading && icon && iconPosition === 'right' && <span className="shrink-0">{icon}</span>}
       </button>
     );
   }

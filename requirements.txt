@@ -22,6 +22,7 @@ pyotp==2.9.0
 email-validator==2.1.0
 
 # HTTP and Networking
+httpx==0.27.2
 httptools==0.6.4
 websockets==15.0.1
 h11==0.16.0

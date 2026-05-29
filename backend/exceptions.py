@@ -2,10 +2,32 @@ from fastapi import HTTPException, status
 from typing import Any, Dict
 
 
+class AppError(HTTPException):
+    """Business-logic error with a typed integer error_code.
+
+    Raise this in routers for all domain/business failures. The global
+    exception handler in main.py converts it to the standard JSON shape.
+
+    Parameters
+    ----------
+    error_code : int  — one of the constants in backend.core.error_codes
+    message    : str  — internal detail (NOT shown to users in production)
+    http_status: int  — HTTP status to send (default 400)
+    """
+
+    def __init__(self, error_code: int, message: str, http_status: int = 400) -> None:
+        super().__init__(
+            status_code=http_status,
+            detail={"error_code": error_code, "message": message},
+        )
+        self.error_code = error_code
+        self.error_message = message
+
+
 class KimthanhClinicException(Exception):
     """Base exception for Kimthanh Clinic."""
-    
-    def __init__(self, message: str, error_code: str = None, 
+
+    def __init__(self, message: str, error_code: str = None,
                  details: Dict[str, Any] = None):
         self.message = message
         self.error_code = error_code

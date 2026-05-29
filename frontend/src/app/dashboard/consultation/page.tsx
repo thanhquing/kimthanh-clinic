@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import { useCallNext, useNoShow, useRoomDisplay } from '@/hooks/use-queue'
 import { useQueueWebSocket } from '@/hooks/use-queue-websocket'
 import QRCodeModal from '@/components/consultation/QRCodeModal'
-import { QueuePatient } from '@/types/api'
+import type { QueuePatientBase as QueuePatient } from '@/types'
 import { format } from 'date-fns'
 
 export default function ConsultationPage() {
@@ -141,7 +141,7 @@ export default function ConsultationPage() {
         <div className="flex-[0.4] bg-white rounded-2xl shadow-sm border border-slate-100 flex flex-col overflow-hidden">
           <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
             <h2 className="font-bold text-slate-800">Danh sách chờ ({waiting_patients?.length || 0})</h2>
-            {waiting_patients?.length > 0 && (
+            {(waiting_patients?.length ?? 0) > 0 && (
               <button 
                 onClick={() => {
                   if(!current_patient) callNextMutation.mutate(doctorId, { onSuccess: () => setSelectedPatient(null) })
@@ -154,9 +154,9 @@ export default function ConsultationPage() {
           </div>
           
           <div className="flex-1 overflow-y-auto p-2">
-            {waiting_patients?.length > 0 ? (
+            {(waiting_patients?.length ?? 0) > 0 ? (
               <div className="space-y-2">
-                {waiting_patients.map((patient: QueuePatient) => (
+                {(waiting_patients ?? []).map((patient: QueuePatient) => (
                   <div 
                     key={patient.appointment_id}
                     onClick={() => setSelectedPatient(patient)}

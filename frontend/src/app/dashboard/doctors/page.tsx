@@ -18,7 +18,7 @@ import {
 import { useCreateDoctor, useDoctorList, useUpdateDoctor } from '@/hooks/use-doctors'
 import DoctorForm from '@/components/forms/DoctorForm'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import type { Doctor, DoctorCreate } from '@/types/api'
+import type { Doctor, DoctorCreate, DoctorUpdate } from '@/types/api'
 import { useLanguage } from '@/hooks/use-language'
 
 export default function DoctorsPage() {
@@ -35,7 +35,7 @@ export default function DoctorsPage() {
   const openAddForm = () => setShowAddForm(true)
   const openEditForm = (doctor: Doctor) => { setEditingDoctor(doctor); setShowEditForm(true) }
 
-  const handleCreateOrUpdate = async (data: DoctorCreate | Partial<DoctorCreate>) => {
+  const handleCreateOrUpdate = async (data: DoctorCreate | DoctorUpdate) => {
     if (editingDoctor) {
       await updateDoctor.mutateAsync({ id: editingDoctor.id, data })
       setShowEditForm(false)

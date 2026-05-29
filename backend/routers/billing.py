@@ -1,12 +1,15 @@
 import logging
 from typing import List, Optional
-from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
+from datetime import datetime
+from fastapi import APIRouter, Depends, Request, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, or_
+from sqlalchemy import func, and_
 from backend import models, schemas
 from backend.core import database
 from backend.core import security as auth
+from backend.core import error_codes as E
+from backend.core import responses as R
+from backend.exceptions import AppError
 from backend import audit
 from backend.core.security import generate_bill_id, generate_payment_id
 from backend.models.billing import PaymentStatusEnum
@@ -14,42 +17,24 @@ from backend.models.billing import PaymentStatusEnum
 router = APIRouter(prefix="/billing", tags=["Billing"])
 logger = logging.getLogger(__name__)
 
-@router.post("/bills", response_model=schemas.Bill)
+
+@router.post("/bills", response_model=schemas.StandardResponse[schemas.Bill], status_code=201)
 async def create_bill(
     bill_data: schemas.BillCreate,
     current_user: models.User = Depends(auth.require_receptionist),
     db: Session = Depends(database.get_db),
-    request: Request = None
+    request: Request = None,
 ):
     """Create a new bill with items."""
-    
-    # Verify patient exists
-    patient = db.query(models.Patient).filter(
-        models.Patient.id == bill_data.patient_id
-    ).first()
-    if not patient:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Patient not found"
-        )
-    
-    # Verify appointment exists if provided
+    if not db.query(models.Patient).filter(models.Patient.id == bill_data.patient_id).first():
+        raise AppError(E.VALIDATION, "Patient not found")
+
     if bill_data.appointment_id:
-        appointment = db.query(models.Appointment).filter(
-            models.Appointment.id == bill_data.appointment_id
-        ).first()
-        if not appointment:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Appointment not found"
-            )
-    
-    # Generate unique bill ID
-    bill_id = generate_bill_id()
-    
-    # Create bill
+        if not db.query(models.Appointment).filter(models.Appointment.id == bill_data.appointment_id).first():
+            raise AppError(E.VALIDATION, "Appointment not found")
+
     db_bill = models.Bill(
-        bill_id=bill_id,
+        bill_id=generate_bill_id(),
         patient_id=bill_data.patient_id,
         appointment_id=bill_data.appointment_id,
         bill_date=bill_data.bill_date,
@@ -60,446 +45,343 @@ async def create_bill(
         total_amount=bill_data.total_amount,
         paid_amount=0.0,
         payment_status=PaymentStatusEnum.PENDING,
-        notes=bill_data.notes
+        notes=bill_data.notes,
     )
-    
+
     db.add(db_bill)
     db.commit()
     db.refresh(db_bill)
-    
-    # Create bill items
+
     for item_data in bill_data.bill_items:
-        db_item = models.BillItem(
+        db.add(models.BillItem(
             bill_id=db_bill.id,
             item_name=item_data.item_name,
             description=item_data.description,
             quantity=item_data.quantity,
             unit_price=item_data.unit_price,
-            total_price=item_data.total_price
-        )
-        db.add(db_item)
-    
+            total_price=item_data.total_price,
+        ))
+
     db.commit()
     db.refresh(db_bill)
-    
-    # Log bill creation
+
     try:
         audit.AuditLogger.log_create(
             db, current_user.id, "bills", db_bill.id,
-            {
-                "bill_id": bill_id,
-                "patient_id": bill_data.patient_id,
-                "total_amount": bill_data.total_amount,
-                "items_count": len(bill_data.bill_items)
-            },
-            request
+            {"bill_id": db_bill.bill_id, "patient_id": bill_data.patient_id,
+             "total_amount": bill_data.total_amount, "items_count": len(bill_data.bill_items)},
+            request,
         )
-    except Exception as e:
-        logger.error(f"Audit logging failed for bills create: {e}")
-    
-    return db_bill
+    except Exception as exc:
+        logger.error("Audit logging failed for bills: %s", exc)
 
-@router.get("/bills", response_model=List[schemas.Bill])
+    return R.ok(db_bill)
+
+
+@router.get("/bills", response_model=schemas.StandardResponse[List[schemas.Bill]])
 async def get_bills(
     skip: int = 0,
     limit: int = 100,
-    patient_id: Optional[int] = Query(None, description="Filter by patient ID"),
-    status_filter: Optional[str] = Query(None, alias="status_filter", description="Filter by payment status"),
-    start_date: Optional[datetime] = Query(None, description="Filter by start date"),
-    end_date: Optional[datetime] = Query(None, description="Filter by end date"),
+    patient_id: Optional[int] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status_filter"),
+    start_date: Optional[datetime] = Query(None),
+    end_date: Optional[datetime] = Query(None),
     current_user: models.User = Depends(auth.require_receptionist),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Get bills with optional filtering."""
-    
     query = db.query(models.Bill)
-    
-    # Apply filters
+
     if patient_id:
         query = query.filter(models.Bill.patient_id == patient_id)
-    
     if status_filter:
         query = query.filter(models.Bill.payment_status == status_filter)
-    
     if start_date:
         query = query.filter(models.Bill.bill_date >= start_date)
-    
     if end_date:
         query = query.filter(models.Bill.bill_date <= end_date)
-    
-    # Apply pagination
-    bills = query.order_by(models.Bill.bill_date.desc()).offset(skip).limit(limit).all()
-    
-    return bills
 
-@router.get("/bills/{bill_id}", response_model=schemas.Bill)
+    return R.ok(query.order_by(models.Bill.bill_date.desc()).offset(skip).limit(limit).all())
+
+
+@router.get("/bills/{bill_id}", response_model=schemas.StandardResponse[schemas.Bill])
 async def get_bill(
     bill_id: int,
     current_user: models.User = Depends(auth.require_receptionist),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Get a specific bill by ID."""
-    
     bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
     if not bill:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bill not found"
-        )
-    
-    return bill
+        return R.empty()
+    return R.ok(bill)
 
-@router.put("/bills/{bill_id}", response_model=schemas.Bill)
+
+@router.put("/bills/{bill_id}", response_model=schemas.StandardResponse[schemas.Bill])
 async def update_bill(
     bill_id: int,
     bill_data: schemas.BillUpdate,
     current_user: models.User = Depends(auth.require_receptionist),
     db: Session = Depends(database.get_db),
-    request: Request = None
+    request: Request = None,
 ):
     """Update a bill."""
-    
     bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
     if not bill:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bill not found"
-        )
-    
-    # Store old values for audit
+        return R.empty()
+
     old_values = {
-        "patient_id": bill.patient_id,
-        "appointment_id": bill.appointment_id,
-        "bill_date": bill.bill_date,
-        "due_date": bill.due_date,
-        "subtotal": bill.subtotal,
-        "tax_amount": bill.tax_amount,
-        "discount_amount": bill.discount_amount,
-        "total_amount": bill.total_amount,
-        "notes": bill.notes
+        "patient_id": bill.patient_id, "appointment_id": bill.appointment_id,
+        "bill_date": bill.bill_date, "due_date": bill.due_date,
+        "subtotal": bill.subtotal, "tax_amount": bill.tax_amount,
+        "discount_amount": bill.discount_amount, "total_amount": bill.total_amount,
+        "notes": bill.notes,
     }
-    
-    # Update bill fields
-    update_data = bill_data.dict(exclude_unset=True)
+
+    update_data = bill_data.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(bill, field, value)
-    
-    # Recalculate payment status
+
     if bill.paid_amount >= bill.total_amount:
         bill.payment_status = PaymentStatusEnum.PAID
     elif bill.paid_amount > 0:
         bill.payment_status = PaymentStatusEnum.PARTIAL
     else:
         bill.payment_status = PaymentStatusEnum.PENDING
-    
+
     db.commit()
     db.refresh(bill)
-    
-    # Log bill update
-    try:
-        audit.AuditLogger.log_update(
-            db, current_user.id, "bills", bill.id,
-            old_values, update_data, request
-        )
-    except Exception as e:
-        logger.error(f"Audit logging failed for bills update: {e}")
-    
-    return bill
 
-@router.delete("/bills/{bill_id}")
+    try:
+        audit.AuditLogger.log_update(db, current_user.id, "bills", bill.id, old_values, update_data, request)
+    except Exception as exc:
+        logger.error("Audit logging failed for bills: %s", exc)
+
+    return R.ok(bill)
+
+
+@router.delete("/bills/{bill_id}", response_model=schemas.StandardResponse[None])
 async def delete_bill(
     bill_id: int,
     current_user: models.User = Depends(auth.require_admin),
     db: Session = Depends(database.get_db),
-    request: Request = None
+    request: Request = None,
 ):
     """Delete a bill (admin only)."""
-    
     bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
     if not bill:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bill not found"
-        )
-    
-    # Check if bill has payments
-    has_payments = db.query(models.Payment).filter(
-        models.Payment.bill_id == bill_id
-    ).first() is not None
-    
-    if has_payments:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot delete bill with existing payments"
-        )
-    
-    # Store old values for audit
+        return R.empty()
+
+    if db.query(models.Payment).filter(models.Payment.bill_id == bill_id).first():
+        raise AppError(E.INVALID_BILL_OP, "Cannot delete bill with existing payments")
+
     old_values = {
-        "bill_id": bill.bill_id,
-        "patient_id": bill.patient_id,
-        "total_amount": bill.total_amount,
-        "payment_status": bill.payment_status.value
+        "bill_id": bill.bill_id, "patient_id": bill.patient_id,
+        "total_amount": bill.total_amount, "payment_status": bill.payment_status.value,
     }
-    
-    # Delete bill items first
+
     db.query(models.BillItem).filter(models.BillItem.bill_id == bill_id).delete()
-    
-    # Delete bill
     db.delete(bill)
     db.commit()
-    
-    # Log bill deletion
-    try:
-        audit.AuditLogger.log_delete(
-            db, current_user.id, "bills", bill_id,
-            old_values, request
-        )
-    except Exception as e:
-        logger.error(f"Audit logging failed for bills delete: {e}")
-    
-    return {"message": "Bill deleted successfully"}
 
-@router.post("/bills/{bill_id}/payments", response_model=schemas.Payment)
+    try:
+        audit.AuditLogger.log_delete(db, current_user.id, "bills", bill_id, old_values, request)
+    except Exception as exc:
+        logger.error("Audit logging failed for bills: %s", exc)
+
+    return R.ok()
+
+
+@router.post("/bills/{bill_id}/payments", response_model=schemas.StandardResponse[schemas.Payment], status_code=201)
 async def create_payment(
     bill_id: int,
     payment_data: schemas.PaymentCreate,
     current_user: models.User = Depends(auth.require_receptionist),
     db: Session = Depends(database.get_db),
-    request: Request = None
+    request: Request = None,
 ):
     """Create a payment for a bill."""
-    
-    # Verify bill exists
     bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
     if not bill:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bill not found"
-        )
-    
-    # Check if payment amount exceeds remaining balance
+        raise AppError(E.VALIDATION, "Bill not found")
+
     remaining_balance = bill.total_amount - bill.paid_amount
     if payment_data.amount > remaining_balance:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Payment amount exceeds remaining balance of ${remaining_balance:.2f}"
-        )
-    
-    # Generate unique payment ID
-    payment_id = generate_payment_id()
-    
-    # Create payment
+        raise AppError(E.INVALID_BILL_OP, f"Payment amount exceeds remaining balance of {remaining_balance:.2f}")
+
     db_payment = models.Payment(
-        payment_id=payment_id,
+        payment_id=generate_payment_id(),
         bill_id=bill_id,
         amount=payment_data.amount,
         payment_method=payment_data.payment_method,
         payment_date=payment_data.payment_date,
         reference_number=payment_data.reference_number,
-        notes=payment_data.notes
+        notes=payment_data.notes,
     )
-    
+
     db.add(db_payment)
-    
-    # Update bill paid amount and status
     bill.paid_amount += payment_data.amount
-    
-    if bill.paid_amount >= bill.total_amount:
-        bill.payment_status = PaymentStatusEnum.PAID
-    else:
-        bill.payment_status = PaymentStatusEnum.PARTIAL
-    
+    bill.payment_status = PaymentStatusEnum.PAID if bill.paid_amount >= bill.total_amount else PaymentStatusEnum.PARTIAL
+
     db.commit()
     db.refresh(db_payment)
-    
-    # Log payment creation
+
     try:
         audit.AuditLogger.log_create(
             db, current_user.id, "payments", db_payment.id,
-            {
-                "payment_id": payment_id,
-                "bill_id": bill_id,
-                "amount": payment_data.amount,
-                "payment_method": payment_data.payment_method
-            },
-            request
+            {"payment_id": db_payment.payment_id, "bill_id": bill_id,
+             "amount": payment_data.amount, "payment_method": payment_data.payment_method},
+            request,
         )
-    except Exception as e:
-        logger.error(f"Audit logging failed for payments create: {e}")
-    
-    return db_payment
+    except Exception as exc:
+        logger.error("Audit logging failed for payments: %s", exc)
 
-@router.get("/bills/{bill_id}/payments", response_model=List[schemas.Payment])
+    return R.ok(db_payment)
+
+
+@router.get("/bills/{bill_id}/payments", response_model=schemas.StandardResponse[List[schemas.Payment]])
 async def get_bill_payments(
     bill_id: int,
     current_user: models.User = Depends(auth.require_receptionist),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Get all payments for a specific bill."""
-    
-    # Verify bill exists
     bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
     if not bill:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bill not found"
-        )
-    
-    payments = db.query(models.Payment).filter(
-        models.Payment.bill_id == bill_id
-    ).order_by(models.Payment.payment_date.desc()).all()
-    
-    return payments
+        return R.empty()
 
-@router.get("/payments", response_model=List[schemas.Payment])
+    payments = (
+        db.query(models.Payment)
+        .filter(models.Payment.bill_id == bill_id)
+        .order_by(models.Payment.payment_date.desc())
+        .all()
+    )
+    return R.ok(payments)
+
+
+@router.get("/payments", response_model=schemas.StandardResponse[List[schemas.Payment]])
 async def get_payments(
     skip: int = 0,
     limit: int = 100,
-    payment_method: Optional[str] = Query(None, description="Filter by payment method"),
-    start_date: Optional[datetime] = Query(None, description="Filter by start date"),
-    end_date: Optional[datetime] = Query(None, description="Filter by end date"),
+    payment_method: Optional[str] = Query(None),
+    start_date: Optional[datetime] = Query(None),
+    end_date: Optional[datetime] = Query(None),
     current_user: models.User = Depends(auth.require_receptionist),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Get payments with optional filtering."""
-    
     query = db.query(models.Payment)
-    
-    # Apply filters
+
     if payment_method:
         query = query.filter(models.Payment.payment_method == payment_method)
-    
     if start_date:
         query = query.filter(models.Payment.payment_date >= start_date)
-    
     if end_date:
         query = query.filter(models.Payment.payment_date <= end_date)
-    
-    # Apply pagination
-    payments = query.order_by(models.Payment.payment_date.desc()).offset(skip).limit(limit).all()
-    
-    return payments
 
-@router.get("/reports/revenue")
+    return R.ok(query.order_by(models.Payment.payment_date.desc()).offset(skip).limit(limit).all())
+
+
+@router.get("/reports/revenue", response_model=schemas.StandardResponse[dict])
 async def get_revenue_report(
-    start_date: Optional[datetime] = Query(None, description="Start date"),
-    end_date: Optional[datetime] = Query(None, description="End date"),
+    start_date: Optional[datetime] = Query(None),
+    end_date: Optional[datetime] = Query(None),
     current_user: models.User = Depends(auth.require_receptionist),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Get revenue report for the specified period."""
-    
     query = db.query(models.Payment)
-    
+
     if start_date:
         query = query.filter(models.Payment.payment_date >= start_date)
-    
     if end_date:
         query = query.filter(models.Payment.payment_date <= end_date)
-    
-    # Get total revenue
-    total_revenue = query.with_entities(func.sum(models.Payment.amount)).scalar() or 0
-    
-    # Get revenue by payment method
-    revenue_by_method = db.query(
-        models.Payment.payment_method,
-        func.sum(models.Payment.amount).label('total')
-    ).filter(query.whereclause).group_by(models.Payment.payment_method).all()
-    
-    # Get daily revenue
-    daily_revenue = db.query(
-        func.date(models.Payment.payment_date).label('date'),
-        func.sum(models.Payment.amount).label('total')
-    ).filter(query.whereclause).group_by(
-        func.date(models.Payment.payment_date)
-    ).order_by(func.date(models.Payment.payment_date)).all()
-    
-    return {
-        "period": {
-            "start_date": start_date,
-            "end_date": end_date
-        },
-        "total_revenue": float(total_revenue),
-        "revenue_by_method": [
-            {"method": item.payment_method, "total": float(item.total)}
-            for item in revenue_by_method
-        ],
-        "daily_revenue": [
-            {"date": item.date.isoformat(), "total": float(item.total)}
-            for item in daily_revenue
-        ]
-    }
 
-@router.get("/reports/outstanding-bills")
+    total_revenue = query.with_entities(func.sum(models.Payment.amount)).scalar() or 0
+
+    revenue_by_method = (
+        db.query(models.Payment.payment_method, func.sum(models.Payment.amount).label("total"))
+        .filter(query.whereclause)
+        .group_by(models.Payment.payment_method)
+        .all()
+    )
+
+    daily_revenue = (
+        db.query(func.date(models.Payment.payment_date).label("date"), func.sum(models.Payment.amount).label("total"))
+        .filter(query.whereclause)
+        .group_by(func.date(models.Payment.payment_date))
+        .order_by(func.date(models.Payment.payment_date))
+        .all()
+    )
+
+    return R.ok({
+        "period": {"start_date": start_date, "end_date": end_date},
+        "total_revenue": float(total_revenue),
+        "revenue_by_method": [{"method": item.payment_method, "total": float(item.total)} for item in revenue_by_method],
+        "daily_revenue": [{"date": item.date.isoformat(), "total": float(item.total)} for item in daily_revenue],
+    })
+
+
+@router.get("/reports/outstanding-bills", response_model=schemas.StandardResponse[dict])
 async def get_outstanding_bills_report(
     current_user: models.User = Depends(auth.require_receptionist),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Get report of outstanding bills."""
-    
-    # Get outstanding bills
     outstanding_bills = db.query(models.Bill).filter(
-        models.Bill.payment_status.in_([
-            PaymentStatusEnum.PENDING,
-            PaymentStatusEnum.PARTIAL
-        ])
+        models.Bill.payment_status.in_([PaymentStatusEnum.PENDING, PaymentStatusEnum.PARTIAL])
     ).all()
-    
-    # Calculate totals
+
     total_outstanding = sum(bill.total_amount - bill.paid_amount for bill in outstanding_bills)
-    total_bills = len(outstanding_bills)
-    
-    # Group by status
     pending_bills = [b for b in outstanding_bills if b.payment_status == PaymentStatusEnum.PENDING]
     partial_bills = [b for b in outstanding_bills if b.payment_status == PaymentStatusEnum.PARTIAL]
-    
-    return {
+
+    return R.ok({
         "total_outstanding_amount": float(total_outstanding),
-        "total_outstanding_bills": total_bills,
+        "total_outstanding_bills": len(outstanding_bills),
         "pending_bills_count": len(pending_bills),
         "partial_bills_count": len(partial_bills),
-        "outstanding_bills": outstanding_bills
-    }
+        "outstanding_bills": outstanding_bills,
+    })
 
-@router.get("/reports/patient-billing/{patient_id}")
+
+@router.get("/reports/patient-billing/{patient_id}", response_model=schemas.StandardResponse[dict])
 async def get_patient_billing_report(
     patient_id: int,
     current_user: models.User = Depends(auth.require_receptionist),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Get billing report for a specific patient."""
-    
-    # Verify patient exists
     patient = db.query(models.Patient).filter(models.Patient.id == patient_id).first()
     if not patient:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Patient not found"
-        )
-    
-    # Get all bills for patient
-    bills = db.query(models.Bill).filter(
-        models.Bill.patient_id == patient_id
-    ).order_by(models.Bill.bill_date.desc()).all()
-    
-    # Calculate totals
+        return R.empty()
+
+    bills = (
+        db.query(models.Bill)
+        .filter(models.Bill.patient_id == patient_id)
+        .order_by(models.Bill.bill_date.desc())
+        .all()
+    )
+
     total_billed = sum(bill.total_amount for bill in bills)
     total_paid = sum(bill.paid_amount for bill in bills)
-    total_outstanding = total_billed - total_paid
-    
-    # Get payment history
-    payments = db.query(models.Payment).join(models.Bill).filter(
-        models.Bill.patient_id == patient_id
-    ).order_by(models.Payment.payment_date.desc()).all()
-    
-    return {
+
+    payments = (
+        db.query(models.Payment)
+        .join(models.Bill)
+        .filter(models.Bill.patient_id == patient_id)
+        .order_by(models.Payment.payment_date.desc())
+        .all()
+    )
+
+    return R.ok({
         "patient": patient,
         "billing_summary": {
             "total_bills": len(bills),
             "total_billed": float(total_billed),
             "total_paid": float(total_paid),
-            "total_outstanding": float(total_outstanding)
+            "total_outstanding": float(total_billed - total_paid),
         },
         "bills": bills,
-        "payments": payments
-    }
+        "payments": payments,
+    })

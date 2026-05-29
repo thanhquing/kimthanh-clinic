@@ -1,6 +1,7 @@
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from backend.routers import (
@@ -8,7 +9,9 @@ from backend.routers import (
     public_booking, queue, medical_records
 )
 from backend.core.config import settings, _is_dev_key
+from backend.core.error_codes import VALIDATION, AUTH_TOKEN_INVALID, PERM_DENIED, SERVER_ERROR
 from backend.core.rate_limiter import RateLimitMiddleware
+from backend.exceptions import AppError
 
 logger = logging.getLogger(__name__)
 
@@ -121,25 +124,68 @@ app.add_middleware(
 )
 
 
-# Global exception handler
-# @app.exception_handler(KimthanhClinicException)
-# async def kimthanh_clinic_exception_handler(request: Request, exc: KimthanhClinicException):
-#     """Handle custom KimthanhClinic exceptions."""
-#     print(f"KimthanhClinicException: {exc.message} - {exc.error_code}")
-#     return create_http_exception(exc)
+# ── Global exception handlers — always emit the standard response shape ───────
+
+@app.exception_handler(AppError)
+async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+    """Business-logic errors raised by routers."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "success": False,
+            "data": None,
+            "error_code": exc.error_code,
+            "message": exc.error_message if settings.DEBUG else None,
+        },
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Pydantic / FastAPI request-body validation errors → 422."""
+    detail = str(exc.errors()) if settings.DEBUG else None
+    return JSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "data": None,
+            "error_code": VALIDATION,
+            "message": detail,
+        },
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    """Catch-all for HTTPException not already handled by AppError handler.
+    Maps HTTP status to a sensible error_code.
+    """
+    # If the detail is already in our dict format (e.g. raised via AppError internally)
+    if isinstance(exc.detail, dict) and "error_code" in exc.detail:
+        code = exc.detail["error_code"]
+        msg = exc.detail.get("message") if settings.DEBUG else None
+    else:
+        # Map HTTP status → generic error_code
+        _map = {401: AUTH_TOKEN_INVALID, 403: PERM_DENIED, 422: VALIDATION}
+        code = _map.get(exc.status_code, SERVER_ERROR if exc.status_code >= 500 else VALIDATION)
+        msg = str(exc.detail) if settings.DEBUG else None
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"success": False, "data": None, "error_code": code, "message": msg},
+    )
+
 
 @app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
-    """Handle all other exceptions."""
-    logger.error(f"Unhandled exception: {str(exc)}", exc_info=True)
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Catch-all for truly unexpected exceptions."""
+    logger.error("Unhandled exception: %s", exc, exc_info=True)
     return JSONResponse(
         status_code=500,
         content={
-            "message": "Internal server error",
-            "error_code": "INTERNAL_ERROR",
-            "detail": (
-                str(exc) if settings.DEBUG else "An unexpected error occurred"
-            ),
+            "success": False,
+            "data": None,
+            "error_code": SERVER_ERROR,
+            "message": str(exc) if settings.DEBUG else None,
         },
     )
 

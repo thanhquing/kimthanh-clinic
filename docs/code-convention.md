@@ -197,20 +197,87 @@ if not entity:
 - Create schemas inherit from a `Base` schema; Update schemas use all `Optional` fields.
 - Use `model_dump(exclude_unset=True)` for partial updates.
 
-### 2.8 Exception Handling
+### 2.8 Exception Handling & Error Codes
 
-- Custom exceptions are defined in `backend/exceptions.py` under `KimthanhClinicException`.
-- In routers, raise `HTTPException` directly with the appropriate status code.
-- **Never swallow exceptions silently**. If catching, always log before re-raising or returning a safe response.
-- Global exception handler in `main.py` catches unhandled exceptions and returns structured JSON.
-- In DEBUG mode, include `str(exc)` in response; in production, use generic message.
+All API responses use the `StandardResponse[T]` envelope:
+
+```json
+{ "success": true|false, "data": <payload>|null, "error_code": null|<int>, "message": null|"..." }
+```
+
+#### 2.8.1 Response helpers — always use these in routers
+
+| Situation                              | Code                                             |
+| -------------------------------------- | ------------------------------------------------ |
+| Found data                             | `return R.ok(entity)`                            |
+| No data found (not an error)           | `return R.empty()`                               |
+| Business logic error                   | `raise AppError(E.CODE, "msg")`                  |
+| Business error with custom HTTP status | `raise AppError(E.CODE, "msg", http_status=401)` |
+
+**Never raise `HTTPException` directly in routers.** Use `AppError` for all business errors.  
+**Never return HTTP 404 for missing data** — that means the endpoint doesn't exist. Use `R.empty()` (HTTP 200 + `error_code=2000`) for "record not found" cases.
+
+#### 2.8.2 Error code ranges — `backend/core/error_codes.py`
+
+| Range | Meaning |
+|-------|---------|
+| `2000–2999` | Success with no data (`EMPTY_RESULT = 2000`) |
+| `4001–4009` | Authentication errors |
+| `4010–4019` | Permission errors |
+| `4020–4029` | Duplicate / conflict (unique constraint violations) |
+| `4030–4039` | Validation errors |
+| `4040–4049` | Business logic errors |
+| `5000–5999` | Server / unexpected errors |
+
+#### 2.8.3 Adding a new error — full checklist
+
+When you need a new error condition, update **all four locations** in order:
+
+1. **`backend/core/error_codes.py`** — add the integer constant in the correct range:
+   ```python
+   NEW_ERROR = 4044  # short description of when this fires
+   ```
+
+2. **`backend/routers/<router>.py`** — raise it:
+   ```python
+   raise AppError(E.NEW_ERROR, "Internal message for logs/debug")
+   ```
+
+3. **`frontend/src/lib/error-messages.ts`** — add the key mapping:
+   ```typescript
+   4044: 'error.newError',
+   ```
+
+4. **`frontend/src/lib/translations.ts`** — add the key in **both** `vi` and `en` sections:
+   ```typescript
+   // vi
+   'error.newError': 'Mô tả lỗi bằng tiếng Việt.',
+   // en
+   'error.newError': 'Error description in English.',
+   ```
+
+Missing any of the four steps will cause either a broken key (`error.unknown` fallback) or untranslated text. Treat the checklist as atomic.
+
+#### 2.8.4 Router response model
+
+Every router endpoint must declare `response_model=schemas.StandardResponse[T]`:
 
 ```python
-# ✅ Acceptable error handling in routers
-raise HTTPException(
-    status_code=status.HTTP_404_NOT_FOUND,
-    detail="Patient not found"
-)
+@router.get("/{id}", response_model=schemas.StandardResponse[schemas.Patient])
+async def get_patient(id: int, db: Session = Depends(database.get_db)):
+    patient = db.query(models.Patient).filter(models.Patient.id == id).first()
+    if not patient:
+        return R.empty()
+    return R.ok(patient)
+```
+
+#### 2.8.5 Audit logging failures must not break the operation
+
+```python
+try:
+    audit.AuditLogger.log_create(db, user_id, "resource", entity.id, data, request)
+except Exception as exc:
+    logger.error("Audit logging failed: %s", exc)
 
 # ❌ Forbidden: silently swallowing
 try:

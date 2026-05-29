@@ -1,14 +1,20 @@
-import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios'
+import axios, { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+// Legacy entity types — hooks and components still depend on these.
+// Migrate to @/types (generated) incrementally per module.
 import type {
+  Patient,
   PatientCreate,
   PatientUpdate,
   PatientSearchParams,
+  Doctor,
   DoctorCreate,
   DoctorUpdate,
   DoctorSearchParams,
+  Appointment,
   AppointmentCreate,
   AppointmentUpdate,
   AppointmentSearchParams,
+  Bill,
   BillCreate,
   BillUpdate,
   BillSearchParams,
@@ -17,19 +23,38 @@ import type {
   InventorySearchParams,
   PublicBookingCreate,
   RecordCreate,
+  MedicalRecord,
   LeadCreate,
 } from '@/types/api'
+// Generated types — use for new code and public endpoints (no legacy conflict)
+import type {
+  Token,
+  User as GeneratedUser,
+  Payment,
+  PaymentCreate,
+  DashboardStats,
+  PublicBookingResponse,
+  PublicDoctorResponse,
+  AvailableSlotsResponse,
+  PatientLookupResponse,
+  RoomDisplayResponse,
+  QueuePatientBase,
+  LeadResponse,
+  AppointmentStatusEnum,
+} from '@/types'
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
+export interface ApiError extends Error {
+  errorCode: number | null
+  response?: AxiosResponse
+}
+
 const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
 })
 
-// Add auth token to requests
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     if (typeof window !== 'undefined') {
@@ -43,144 +68,192 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Handle 401 responses — skip redirect for auth endpoints (login failure should surface to the caller)
+// Unwrap StandardResponse envelope and surface error_code as a typed error
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const body = response.data
+    if (body && typeof body === 'object' && 'success' in body) {
+      if (!body.success) {
+        const err: ApiError = new Error(body.message || 'API error') as ApiError
+        err.errorCode = body.error_code ?? null
+        err.response = response
+        return Promise.reject(err)
+      }
+      response.data = body.data
+    }
+    return response
+  },
   (error) => {
-    const isAuthEndpoint = error.config?.url?.startsWith('/auth/login') || error.config?.url?.startsWith('/auth/token')
+    const isAuthEndpoint =
+      error.config?.url?.startsWith('/auth/login') ||
+      error.config?.url?.startsWith('/auth/token')
     if (error.response?.status === 401 && typeof window !== 'undefined' && !isAuthEndpoint) {
       localStorage.clear()
       window.location.href = '/auth/login'
+    }
+    const body = error.response?.data
+    if (body && typeof body === 'object' && 'error_code' in body) {
+      const apiErr: ApiError = error as ApiError
+      apiErr.errorCode = body.error_code ?? null
     }
     return Promise.reject(error)
   }
 )
 
-// Auth API
+// ── Auth ─────────────────────────────────────────────────────────────────────
+
 export const authAPI = {
-  login: (data: { username: string; password: string }) => {
-    // Backend uses OAuth2PasswordRequestForm which requires form-urlencoded
+  login: (data: { username: string; password: string; turnstileToken?: string }): Promise<Token> => {
     const formData = new URLSearchParams()
     formData.append('username', data.username)
     formData.append('password', data.password)
-    return apiClient.post('/auth/login', formData, {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    }).then((res) => res.data)
+    const extraHeaders: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' }
+    if (data.turnstileToken) extraHeaders['X-Turnstile-Token'] = data.turnstileToken
+    return apiClient
+      .post<Token>('/auth/login', formData, { headers: extraHeaders })
+      .then((res) => res.data as Token)
   },
 
-  logout: () =>
-    apiClient.post('/auth/logout').then((res) => res.data),
+  logout: (): Promise<null> =>
+    apiClient.post('/auth/logout').then((res) => res.data as null),
 
-  getCurrentUser: () =>
-    apiClient.get('/auth/me').then((res) => res.data),
+  getCurrentUser: (): Promise<GeneratedUser> =>
+    apiClient.get<GeneratedUser>('/auth/me').then((res) => res.data as GeneratedUser),
 
-  forgotPassword: (email: string) =>
-    apiClient.post('/auth/forgot-password', { email }).then((res) => res.data),
+  forgotPassword: (email: string): Promise<null> =>
+    apiClient.post('/auth/forgot-password', { email }).then((res) => res.data as null),
 
-  resetPassword: (token: string, newPassword: string) =>
-    apiClient.post('/auth/reset-password', { token, new_password: newPassword }).then((res) => res.data),
+  resetPassword: (token: string, newPassword: string): Promise<null> =>
+    apiClient
+      .post('/auth/reset-password', { token, new_password: newPassword })
+      .then((res) => res.data as null),
 }
 
-// Patients API
+// ── Patients ─────────────────────────────────────────────────────────────────
+
 export const patientsAPI = {
-  getAll: (params?: PatientSearchParams) =>
+  getAll: (params?: PatientSearchParams): Promise<Patient[]> =>
     apiClient.get('/patients/', { params }).then((res) => res.data),
 
-  getById: (id: string) =>
+  getById: (id: string | number): Promise<Patient> =>
     apiClient.get(`/patients/${id}`).then((res) => res.data),
 
-  create: (data: PatientCreate) =>
+  create: (data: PatientCreate): Promise<Patient> =>
     apiClient.post('/patients/', data).then((res) => res.data),
 
-  update: (id: string, data: PatientUpdate) =>
+  update: (id: string | number, data: PatientUpdate): Promise<Patient> =>
     apiClient.put(`/patients/${id}`, data).then((res) => res.data),
 
-  delete: (id: string) =>
+  delete: (id: string | number): Promise<null> =>
     apiClient.delete(`/patients/${id}`).then((res) => res.data),
 }
 
-// Doctors API
+// ── Doctors ──────────────────────────────────────────────────────────────────
+
 export const doctorsAPI = {
-  getAll: (params?: DoctorSearchParams) =>
+  getAll: (params?: DoctorSearchParams): Promise<Doctor[]> =>
     apiClient.get('/doctors/', { params }).then((res) => res.data),
 
-  getById: (id: string) =>
+  getById: (id: string | number): Promise<Doctor> =>
     apiClient.get(`/doctors/${id}`).then((res) => res.data),
 
-  create: (data: DoctorCreate) =>
+  create: (data: DoctorCreate): Promise<Doctor> =>
     apiClient.post('/doctors/', data).then((res) => res.data),
 
-  update: (id: string, data: DoctorUpdate) =>
+  update: (id: string | number, data: DoctorUpdate): Promise<Doctor> =>
     apiClient.put(`/doctors/${id}`, data).then((res) => res.data),
 
-  delete: (id: string) =>
+  delete: (id: string | number): Promise<null> =>
     apiClient.delete(`/doctors/${id}`).then((res) => res.data),
+
+  getSpecializations: (): Promise<string[]> =>
+    apiClient.get<string[]>('/doctors/specializations').then((res) => res.data as string[]),
 }
 
-// Appointments API
+// ── Appointments ──────────────────────────────────────────────────────────────
+
 export const appointmentsAPI = {
-  getAll: (params?: AppointmentSearchParams) =>
+  getAll: (params?: AppointmentSearchParams): Promise<Appointment[]> =>
     apiClient.get('/appointments/', { params }).then((res) => res.data),
 
-  getById: (id: string) =>
+  getById: (id: string | number): Promise<Appointment> =>
     apiClient.get(`/appointments/${id}`).then((res) => res.data),
 
-  create: (data: AppointmentCreate) =>
+  create: (data: AppointmentCreate): Promise<Appointment> =>
     apiClient.post('/appointments/', data).then((res) => res.data),
 
-  update: (id: string, data: AppointmentUpdate) =>
+  update: (id: string | number, data: AppointmentUpdate): Promise<Appointment> =>
     apiClient.put(`/appointments/${id}`, data).then((res) => res.data),
 
-  delete: (id: string) =>
+  updateStatus: (id: string | number, status: AppointmentStatusEnum): Promise<Appointment> =>
+    apiClient.put(`/appointments/${id}/status`, { status }).then((res) => res.data),
+
+  delete: (id: string | number): Promise<null> =>
     apiClient.delete(`/appointments/${id}`).then((res) => res.data),
 }
 
-// Billing API
+// ── Billing ───────────────────────────────────────────────────────────────────
+
 export const billingAPI = {
-  getAll: (params?: BillSearchParams) =>
+  getAll: (params?: BillSearchParams): Promise<Bill[]> =>
     apiClient.get('/billing/bills', { params }).then((res) => res.data),
 
-  getById: (id: string) =>
+  getById: (id: string | number): Promise<Bill> =>
     apiClient.get(`/billing/bills/${id}`).then((res) => res.data),
 
-  create: (data: BillCreate) =>
+  create: (data: BillCreate): Promise<Bill> =>
     apiClient.post('/billing/bills', data).then((res) => res.data),
 
-  update: (id: string, data: BillUpdate) =>
+  update: (id: string | number, data: BillUpdate): Promise<Bill> =>
     apiClient.put(`/billing/bills/${id}`, data).then((res) => res.data),
 
-  delete: (id: string) =>
+  delete: (id: string | number): Promise<null> =>
     apiClient.delete(`/billing/bills/${id}`).then((res) => res.data),
+
+  createPayment: (billId: string | number, data: PaymentCreate): Promise<Payment> =>
+    apiClient
+      .post<Payment>(`/billing/bills/${billId}/payments`, data)
+      .then((res) => res.data as Payment),
+
+  getPayments: (billId: string | number): Promise<Payment[]> =>
+    apiClient
+      .get<Payment[]>(`/billing/bills/${billId}/payments`)
+      .then((res) => res.data as Payment[]),
 }
 
-// Dashboard API
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+
 export const dashboardAPI = {
-  getStats: () =>
-    apiClient.get('/dashboard/stats').then((res) => res.data),
+  getStats: (): Promise<DashboardStats> =>
+    apiClient.get<DashboardStats>('/dashboard/stats').then((res) => res.data as DashboardStats),
 
-  getStatsDev: () =>
-    apiClient.get('/dashboard/stats').then((res) => res.data),
+  getStatsDev: (): Promise<DashboardStats> =>
+    apiClient.get<DashboardStats>('/dashboard/stats').then((res) => res.data as DashboardStats),
 }
 
-// Analytics API
+// ── Analytics ─────────────────────────────────────────────────────────────────
+
+interface ChartDataPoint { label: string; value: number; color?: string }
+
 export const analyticsAPI = {
-  getPatientGrowth: () =>
-    apiClient.get('/dashboard/analytics/patient-growth').then((res) => res.data),
+  getPatientGrowth: (): Promise<ChartDataPoint[]> =>
+    apiClient.get<ChartDataPoint[]>('/dashboard/analytics/patient-growth').then((res) => res.data as ChartDataPoint[]),
 
-  getRevenueTrends: () =>
-    apiClient.get('/dashboard/analytics/revenue-trends').then((res) => res.data),
+  getRevenueTrends: (): Promise<ChartDataPoint[]> =>
+    apiClient.get<ChartDataPoint[]>('/dashboard/analytics/revenue-trends').then((res) => res.data as ChartDataPoint[]),
 
-  getDepartmentDistribution: () =>
-    apiClient.get('/dashboard/analytics/department-distribution').then((res) => res.data),
+  getDepartmentDistribution: (): Promise<ChartDataPoint[]> =>
+    apiClient.get<ChartDataPoint[]>('/dashboard/analytics/department-distribution').then((res) => res.data as ChartDataPoint[]),
 
-  getGenderDistribution: () =>
-    apiClient.get('/dashboard/analytics/gender-distribution').then((res) => res.data),
+  getGenderDistribution: (): Promise<ChartDataPoint[]> =>
+    apiClient.get<ChartDataPoint[]>('/dashboard/analytics/gender-distribution').then((res) => res.data as ChartDataPoint[]),
 
-  getAgeGroupDistribution: () =>
-    apiClient.get('/dashboard/analytics/age-distribution').then((res) => res.data),
+  getAgeGroupDistribution: (): Promise<ChartDataPoint[]> =>
+    apiClient.get<ChartDataPoint[]>('/dashboard/analytics/age-distribution').then((res) => res.data as ChartDataPoint[]),
 }
 
-// Inventory API
+// ── Inventory ─────────────────────────────────────────────────────────────────
+
 export const inventoryAPI = {
   getAll: (params?: InventorySearchParams) =>
     apiClient.get('/inventory/', { params }).then((res) => res.data),
@@ -188,58 +261,107 @@ export const inventoryAPI = {
   create: (data: InventoryCreate) =>
     apiClient.post('/inventory/', data).then((res) => res.data),
 
-  update: (id: string, data: InventoryUpdate) =>
+  update: (id: string | number, data: InventoryUpdate) =>
     apiClient.put(`/inventory/${id}`, data).then((res) => res.data),
 
-  delete: (id: string) =>
+  delete: (id: string | number) =>
     apiClient.delete(`/inventory/${id}`).then((res) => res.data),
 }
 
-// Medical Records API
+// ── Medical Records ───────────────────────────────────────────────────────────
+
 export const recordsAPI = {
-  create: (data: RecordCreate) =>
+  create: (data: RecordCreate): Promise<MedicalRecord> =>
     apiClient.post('/medical-records/', data).then((res) => res.data),
-  getByPatientId: (patientId: string) =>
+
+  getByPatientId: (patientId: string): Promise<MedicalRecord[]> =>
     apiClient.get(`/medical-records/patient/${patientId}`).then((res) => res.data),
 }
 
-// Queue API
+// ── Queue ─────────────────────────────────────────────────────────────────────
+
 export const queueAPI = {
-  getRoomDisplay: (doctorId: string) =>
-    apiClient.get('/admin/queue/room-display', { params: { doctor_id: doctorId } }).then((res) => res.data),
-  callNext: (doctorId: string) =>
-    apiClient.post('/admin/queue/call-next', { doctor_id: doctorId }).then((res) => res.data),
-  noShow: (appointmentId: string) =>
-    apiClient.post('/admin/queue/no-show', { appointment_id: appointmentId }).then((res) => res.data),
+  getRoomDisplay: (doctorId: string): Promise<RoomDisplayResponse> =>
+    apiClient
+      .get<RoomDisplayResponse>('/admin/queue/room-display', { params: { doctor_id: doctorId } })
+      .then((res) => res.data as RoomDisplayResponse),
+
+  callNext: (doctorId: string): Promise<{ next_patient: QueuePatientBase | null }> =>
+    apiClient
+      .post<{ next_patient: QueuePatientBase | null }>('/admin/queue/call-next', { doctor_id: doctorId })
+      .then((res) => res.data as { next_patient: QueuePatientBase | null }),
+
+  noShow: (appointmentId: string): Promise<Record<string, never>> =>
+    apiClient
+      .post<Record<string, never>>('/admin/queue/no-show', { appointment_id: appointmentId })
+      .then((res) => res.data as Record<string, never>),
 }
 
+// ── Public client — no auth interceptors ─────────────────────────────────────
 
-
-// Public client — no auth interceptors, for /public/* endpoints
 const publicClient = axios.create({
   baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
 })
 
-// Public Booking API (no auth required)
+// publicClient also unwraps the StandardResponse envelope
+publicClient.interceptors.response.use(
+  (response) => {
+    const body = response.data
+    if (body && typeof body === 'object' && 'success' in body) {
+      if (!body.success) {
+        const err: ApiError = new Error(body.message || 'API error') as ApiError
+        err.errorCode = body.error_code ?? null
+        err.response = response
+        return Promise.reject(err)
+      }
+      response.data = body.data
+    }
+    return response
+  },
+  (error) => {
+    const body = error.response?.data
+    if (body && typeof body === 'object' && 'error_code' in body) {
+      const apiErr: ApiError = error as ApiError
+      apiErr.errorCode = body.error_code ?? null
+    }
+    return Promise.reject(error)
+  }
+)
+
+// ── Public Booking ────────────────────────────────────────────────────────────
+
 export const bookingAPI = {
-  getSpecializations: () =>
-    publicClient.get('/public/specializations').then((res) => res.data),
+  getSpecializations: (): Promise<string[]> =>
+    publicClient.get<string[]>('/public/specializations').then((res) => res.data as string[]),
 
-  getDoctors: (specialization?: string) =>
-    publicClient.get('/public/doctors', { params: { specialization } }).then((res) => res.data),
+  getDoctors: (specialization?: string): Promise<PublicDoctorResponse[]> =>
+    publicClient
+      .get<PublicDoctorResponse[]>('/public/doctors', { params: { specialization } })
+      .then((res) => res.data as PublicDoctorResponse[]),
 
-  getAvailableSlots: (doctorId: string, date: string) =>
-    publicClient.get('/public/slots', { params: { doctor_id: doctorId, date } }).then((res) => res.data),
+  getAvailableSlots: (doctorId: string, date: string): Promise<AvailableSlotsResponse> =>
+    publicClient
+      .get<AvailableSlotsResponse>('/public/slots', { params: { doctor_id: doctorId, date } })
+      .then((res) => res.data as AvailableSlotsResponse),
 
-  lookupPatient: (phone: string) =>
-    publicClient.post('/public/patient-lookup', { phone }).then((res) => res.data),
+  lookupPatient: (phone: string): Promise<PatientLookupResponse> =>
+    publicClient
+      .post<PatientLookupResponse>('/public/patient-lookup', { phone })
+      .then((res) => res.data as PatientLookupResponse),
 
-  createBooking: (data: PublicBookingCreate) =>
-    publicClient.post('/public/booking/create', data).then((res) => res.data),
+  createBooking: (data: PublicBookingCreate, turnstileToken?: string): Promise<PublicBookingResponse> => {
+    const headers: Record<string, string> = {}
+    if (turnstileToken) headers['X-Turnstile-Token'] = turnstileToken
+    return publicClient
+      .post<PublicBookingResponse>('/public/booking/create', data, { headers })
+      .then((res) => res.data as PublicBookingResponse)
+  },
 }
 
 export const leadsAPI = {
-  create: (data: LeadCreate) =>
-    publicClient.post('/public/leads', data).then((res) => res.data),
+  create: (data: LeadCreate): Promise<LeadResponse> =>
+    publicClient
+      .post<LeadResponse>('/public/leads', data)
+      .then((res) => res.data as LeadResponse),
 }

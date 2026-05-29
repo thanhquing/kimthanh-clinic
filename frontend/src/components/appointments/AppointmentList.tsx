@@ -58,7 +58,7 @@ export default function AppointmentList({ appointments: initialAppointments }: A
     }
   };
 
-  const handleDeleteAppointment = async (appointmentId: string) => {
+  const handleDeleteAppointment = async (appointmentId: string | number) => {
     if (!confirm(t('appointments.msgConfirmDelete'))) return;
     try {
       await deleteAppointment.mutateAsync(appointmentId);
@@ -77,12 +77,12 @@ export default function AppointmentList({ appointments: initialAppointments }: A
     setShowAddForm(true);
   };
 
-  const getPatientName = (patientId: string) => {
+  const getPatientName = (patientId: string | number) => {
     const patient = patients.find(p => String(p.id) === String(patientId));
     return patient ? `${patient.first_name} ${patient.last_name}` : `${t('appointments.patient')} ${patientId}`;
   };
 
-  const getDoctorName = (doctorId: string) => {
+  const getDoctorName = (doctorId: string | number) => {
     const doctor = doctors.find(d => String(d.id) === String(doctorId));
     return doctor ? `${doctor.first_name} ${doctor.last_name}` : `${t('appointments.doctor')} ${doctorId}`;
   };

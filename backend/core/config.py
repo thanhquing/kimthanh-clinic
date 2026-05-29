@@ -92,6 +92,12 @@ class Settings(BaseSettings):
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 60
     RATE_LIMIT_BURST: int = 100
+
+    # Cloudflare Turnstile — bot protection for login and public booking
+    # Test keys (always pass): site=1x00000000000000000000AA  secret=1x0000000000000000000000000000000AA
+    # Test keys (always fail): site=2x00000000000000000000AB  secret=2x0000000000000000000000000000000AB
+    TURNSTILE_SECRET_KEY: str = "1x0000000000000000000000000000000AA"
+    TURNSTILE_ENABLED: bool = False  # Set True in production
     
     # Payment Processing
     STRIPE_SECRET_KEY: Optional[str] = None

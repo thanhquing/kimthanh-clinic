@@ -1,26 +1,13 @@
 'use client'
 
 import { useFormContext } from 'react-hook-form'
-import { motion } from 'framer-motion'
 import {
-  Stethoscope,
-  Baby,
-  Heart,
-  Brain,
-  Bone,
-  Eye,
-  Ear,
-  Activity,
-  Pill,
-  Syringe,
-  ShieldCheck,
-  Check,
-  Zap,
+  Stethoscope, Baby, Heart, Brain, Bone, Eye, Ear,
+  Activity, Pill, Syringe, ShieldCheck, Zap,
 } from 'lucide-react'
 import { useSpecializations, usePublicDoctors } from '@/hooks/use-booking'
 import type { BookingFormData } from './BookingWizard'
 
-// Map specialization names to icons
 const SPECIALIZATION_ICONS: Record<string, React.ReactNode> = {
   'Nội khoa': <Stethoscope size={24} />,
   'Nhi khoa': <Baby size={24} />,
@@ -40,19 +27,11 @@ function getSpecIcon(name: string) {
 }
 
 function formatVND(amount: number) {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-  }).format(amount)
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount)
 }
 
 export default function StepSelectService() {
-  const {
-    setValue,
-    watch,
-    formState: { errors },
-    register,
-  } = useFormContext<BookingFormData>()
+  const { setValue, watch, formState: { errors }, register } = useFormContext<BookingFormData>()
 
   const selectedSpec = watch('specialization')
   const selectedDoctorId = watch('doctorId')
@@ -62,7 +41,6 @@ export default function StepSelectService() {
 
   const handleSelectSpec = (specName: string) => {
     setValue('specialization', specName, { shouldValidate: true })
-    // Reset doctor selection when changing specialization
     setValue('doctorId', '')
     setValue('doctorName', '')
     setValue('consultationFee', 0)
@@ -82,266 +60,129 @@ export default function StepSelectService() {
   }
 
   return (
-    <div className="space-y-6" id="step-select-service">
-      {/* Section title */}
+    <div className="space-y-5" id="step-select-service">
       <div>
-        <h2
-          className="text-xl font-semibold"
-          style={{ color: 'rgb(var(--foreground))' }}
-        >
-          Chọn dịch vụ khám
-        </h2>
-        <p
-          className="text-sm mt-1"
-          style={{ color: 'rgb(var(--muted-foreground))' }}
-        >
-          Chọn chuyên khoa và bác sĩ bạn muốn khám
-        </p>
+        <h2 className="text-xl font-bold text-slate-900">Chọn dịch vụ & bác sĩ</h2>
+        <p className="text-sm text-slate-500 mt-1">Chọn chuyên khoa và bác sĩ bạn muốn khám</p>
       </div>
 
-      {/* Specializations Grid */}
+      {/* Specializations */}
       <div>
-        <label className="form-label mb-3 block">Chuyên khoa *</label>
+        <p className="text-sm font-medium text-slate-700 mb-2">Chuyên khoa *</p>
         {specLoading ? (
           <div className="grid grid-cols-2 gap-3">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="loading-skeleton h-24 rounded-xl"
-              />
-            ))}
+            {[1, 2, 3, 4].map((i) => <div key={i} className="loading-skeleton h-24 rounded-xl" />)}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {(specializations?.data || specializations || []).map(
-              (spec: any, index: number) => {
-                const isSelected = selectedSpec === spec.name
-                return (
-                  <motion.button
-                    key={spec.name || index}
-                    type="button"
-                    id={`spec-card-${index}`}
-                    onClick={() => handleSelectSpec(spec.name)}
-                    className="flex flex-col items-center gap-2 p-4 rounded-xl transition-all duration-200 text-center"
-                    style={{
-                      backgroundColor: isSelected
-                        ? 'rgb(var(--primary) / 0.05)'
-                        : 'rgb(var(--card))',
-                      border: isSelected
-                        ? '2px solid rgb(var(--primary))'
-                        : '1px solid rgb(var(--border))',
-                      boxShadow: isSelected ? '0 0 0 3px rgb(var(--primary) / 0.1)' : 'var(--shadow-sm)',
-                      minHeight: '96px',
-                    }}
-                    whileTap={{ scale: 0.97 }}
-                  >
-                    <span
-                      style={{
-                        color: isSelected
-                          ? 'rgb(var(--primary))'
-                          : 'rgb(var(--muted-foreground))',
-                      }}
-                    >
-                      {getSpecIcon(spec.name)}
-                    </span>
-                    <span
-                      className="text-sm font-medium leading-tight"
-                      style={{
-                        color: isSelected
-                          ? 'rgb(var(--primary))'
-                          : 'rgb(var(--foreground))',
-                      }}
-                    >
-                      {spec.name}
-                    </span>
-                    {spec.doctor_count !== undefined && (
-                      <span
-                        className="text-xs"
-                        style={{ color: 'rgb(var(--muted-foreground))' }}
-                      >
-                        {spec.doctor_count} bác sĩ
-                      </span>
-                    )}
-                  </motion.button>
-                )
-              }
-            )}
+            {(specializations || []).map((spec: any, index: number) => {
+              const isSelected = selectedSpec === spec.name
+              return (
+                <button
+                  key={spec.name || index}
+                  type="button"
+                  id={`spec-card-${index}`}
+                  onClick={() => handleSelectSpec(spec.name)}
+                  className={`flex flex-col items-center gap-2 p-4 rounded-xl border text-center transition-all duration-200 ${
+                    isSelected
+                      ? 'border-blue-600 bg-blue-50 text-blue-600'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-blue-400'
+                  }`}
+                  style={{ minHeight: '96px' }}
+                >
+                  <span>{getSpecIcon(spec.name)}</span>
+                  <span className="text-sm font-medium leading-tight">{spec.name}</span>
+                  {spec.doctor_count !== undefined && (
+                    <span className="text-xs text-slate-500">{spec.doctor_count} bác sĩ</span>
+                  )}
+                </button>
+              )
+            })}
           </div>
         )}
-        {errors.specialization && (
-          <p className="text-sm text-red-500 mt-2 animate-fade-in">
-            {errors.specialization.message}
-          </p>
-        )}
+        {errors.specialization && <p className="text-sm text-red-500 mt-2">{errors.specialization.message}</p>}
       </div>
 
       {/* Doctor List */}
       {selectedSpec && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          <label className="form-label mb-3 block">Bác sĩ *</label>
+        <div>
+          <p className="text-sm font-medium text-slate-700 mb-2">Bác sĩ *</p>
           {doctorsLoading ? (
             <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="loading-skeleton h-20 rounded-xl"
-                />
-              ))}
+              {[1, 2, 3].map((i) => <div key={i} className="loading-skeleton h-20 rounded-xl" />)}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {/* Any doctor option */}
-              <motion.button
-                type="button"
-                id="doctor-any"
-                onClick={handleSelectAnyDoctor}
-                className="w-full flex items-center gap-3 p-4 rounded-xl transition-all duration-200"
-                style={{
-                  backgroundColor:
-                    selectedDoctorId === '-1'
-                      ? 'rgb(var(--primary) / 0.05)'
-                      : 'rgb(var(--card))',
-                  border:
-                    selectedDoctorId === '-1'
-                      ? '2px solid rgb(var(--primary))'
-                      : '1px solid rgb(var(--border))',
-                  boxShadow: selectedDoctorId === '-1' ? '0 0 0 3px rgb(var(--primary) / 0.1)' : 'var(--shadow-sm)',
-                }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <div
-                  className="w-12 h-12 rounded-full flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor: 'rgb(var(--health-warning) / 0.1)',
-                    color: 'rgb(var(--health-warning))',
-                  }}
-                >
-                  <Zap size={20} />
+              <label className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
+                selectedDoctorId === '-1' ? 'border-blue-600 bg-blue-50' : 'border-slate-200'
+              }`}>
+                <input
+                  type="radio"
+                  name="doc"
+                  checked={selectedDoctorId === '-1'}
+                  onChange={handleSelectAnyDoctor}
+                  className="accent-blue-600"
+                  id="doctor-any"
+                />
+                <div className="avatar w-11 h-11 text-amber-700" style={{ background: '#FEF3C7' }}>
+                  <Zap size={18} />
                 </div>
-                <div className="flex-1 text-left">
-                  <p
-                    className="font-medium text-sm"
-                    style={{ color: 'rgb(var(--foreground))' }}
-                  >
-                    Bác sĩ bất kỳ (nhanh nhất)
-                  </p>
-                  <p
-                    className="text-xs mt-0.5"
-                    style={{ color: 'rgb(var(--muted-foreground))' }}
-                  >
-                    Hệ thống tự chọn bác sĩ có lịch sớm nhất
-                  </p>
+                <div className="flex-1">
+                  <div className="font-semibold text-sm text-slate-900">Bác sĩ bất kỳ (nhanh nhất)</div>
+                  <div className="text-xs text-slate-500">Hệ thống tự chọn bác sĩ có lịch sớm nhất</div>
                 </div>
-                {selectedDoctorId === '-1' && (
-                  <div
-                    className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: 'rgb(var(--primary))',
-                    }}
-                  >
-                    <Check size={14} color="white" strokeWidth={3} />
-                  </div>
-                )}
-              </motion.button>
+              </label>
 
               {/* Doctor list */}
-              {(doctors?.data || doctors || []).map(
-                (doctor: any, index: number) => {
-                  const isSelected = selectedDoctorId === doctor.id
-                  return (
-                    <motion.button
-                      key={doctor.id}
-                      type="button"
+              {(doctors || []).map((doctor: any, index: number) => {
+                const isSelected = selectedDoctorId === doctor.id
+                return (
+                  <label key={doctor.id} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
+                    isSelected ? 'border-blue-600 bg-blue-50' : 'border-slate-200'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="doc"
+                      checked={isSelected}
+                      onChange={() => handleSelectDoctor(doctor)}
+                      className="accent-blue-600"
                       id={`doctor-card-${index}`}
-                      onClick={() => handleSelectDoctor(doctor)}
-                      className="w-full flex items-center gap-3 p-4 rounded-xl transition-all duration-200"
-                      style={{
-                        backgroundColor: isSelected
-                          ? 'rgb(var(--primary) / 0.05)'
-                          : 'rgb(var(--card))',
-                        border: isSelected
-                          ? '2px solid rgb(var(--primary))'
-                          : '1px solid rgb(var(--border))',
-                        boxShadow: isSelected ? '0 0 0 3px rgb(var(--primary) / 0.1)' : 'var(--shadow-sm)',
-                      }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      <div
-                        className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 text-sm font-semibold"
-                        style={{
-                          backgroundColor: 'rgb(var(--primary) / 0.1)',
-                          color: 'rgb(var(--primary))',
-                        }}
-                      >
-                        {(doctor.name || doctor.first_name || 'B').charAt(0)}
+                    />
+                    <div className="avatar w-11 h-11 text-sm font-semibold">
+                      {(doctor.name || doctor.first_name || 'B').charAt(0)}
+                    </div>
+                    <div className="flex-1">
+                      <div className="font-semibold text-sm text-slate-900">
+                        BS. {doctor.name || `${doctor.first_name} ${doctor.last_name}`}
                       </div>
-                      <div className="flex-1 text-left">
-                        <p
-                          className="font-medium text-sm"
-                          style={{ color: 'rgb(var(--foreground))' }}
-                        >
-                          BS. {doctor.name || `${doctor.first_name} ${doctor.last_name}`}
-                        </p>
-                        <p
-                          className="text-xs mt-0.5"
-                          style={{ color: 'rgb(var(--muted-foreground))' }}
-                        >
-                          {doctor.specialization || selectedSpec}
-                        </p>
-                        {doctor.consultation_fee > 0 && (
-                          <p
-                            className="text-xs mt-0.5 font-medium"
-                            style={{ color: 'rgb(var(--primary))' }}
-                          >
-                            {formatVND(doctor.consultation_fee)}
-                          </p>
-                        )}
-                      </div>
-                      {isSelected && (
-                        <div
-                          className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-                          style={{
-                            backgroundColor: 'rgb(var(--primary))',
-                          }}
-                        >
-                          <Check size={14} color="white" strokeWidth={3} />
-                        </div>
-                      )}
-                    </motion.button>
-                  )
-                }
-              )}
+                      <div className="text-xs text-slate-500">{doctor.specialization || selectedSpec}</div>
+                    </div>
+                    {doctor.consultation_fee > 0 && (
+                      <div className="text-sm font-bold text-blue-700">{formatVND(doctor.consultation_fee)}</div>
+                    )}
+                  </label>
+                )
+              })}
             </div>
           )}
-          {errors.doctorId && (
-            <p className="text-sm text-red-500 mt-2 animate-fade-in">
-              {errors.doctorId.message}
-            </p>
-          )}
-        </motion.div>
+          {errors.doctorId && <p className="text-sm text-red-500 mt-2">{errors.doctorId.message}</p>}
+        </div>
       )}
 
       {/* Symptoms */}
-      <div className="space-y-2">
-        <label className="form-label">Triệu chứng *</label>
+      <label className="block">
+        <span className="text-sm font-medium text-slate-700">Triệu chứng *</span>
         <textarea
           id="symptoms-input"
-          className="form-input resize-none"
           rows={3}
           placeholder="Mô tả ngắn triệu chứng hoặc lý do khám"
+          className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150 resize-none"
+          style={{ minHeight: '80px' }}
           {...register('symptoms')}
-          style={{ minHeight: '96px' }}
         />
-        {errors.symptoms && (
-          <p className="text-sm text-red-500 animate-fade-in">
-            {errors.symptoms.message}
-          </p>
-        )}
-      </div>
+        {errors.symptoms && <p className="mt-1 text-sm text-red-500">{errors.symptoms.message}</p>}
+      </label>
     </div>
   )
 }

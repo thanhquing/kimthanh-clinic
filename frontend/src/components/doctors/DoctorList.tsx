@@ -50,7 +50,7 @@ export default function DoctorList({ doctors: initialDoctors }: DoctorListProps)
     }
   };
 
-  const handleDeleteDoctor = async (doctorId: string) => {
+  const handleDeleteDoctor = async (doctorId: string | number) => {
     if (!confirm(t('doctors.msgConfirmDelete'))) return;
     try {
       await deleteDoctor.mutateAsync(doctorId);

@@ -5,14 +5,13 @@ import { useForm, FormProvider } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Check } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useRouter } from 'next/navigation'
+import { KimThanhLogo } from '@/components/ui/kimthanh-logo'
 import { useCreateBooking } from '@/hooks/use-booking'
 import StepPatientInfo from './StepPatientInfo'
 import StepSelectService from './StepSelectService'
 import StepSelectDateTime from './StepSelectDateTime'
 import StepConfirmation from './StepConfirmation'
-import BookingSuccess from './BookingSuccess'
 
 export const bookingSchema = z.object({
   // Step 1: Patient Info
@@ -38,12 +37,7 @@ export const bookingSchema = z.object({
 
 export type BookingFormData = z.infer<typeof bookingSchema>
 
-const STEPS = [
-  { label: 'Thông tin', shortLabel: 'Info' },
-  { label: 'Dịch vụ', shortLabel: 'Service' },
-  { label: 'Lịch khám', shortLabel: 'Date' },
-  { label: 'Xác nhận', shortLabel: 'Confirm' },
-]
+const TOTAL_STEPS = 4
 
 // Fields to validate at each step
 const STEP_FIELDS: Record<number, (keyof BookingFormData)[]> = {
@@ -71,8 +65,9 @@ const slideVariants = {
 export default function BookingWizard() {
   const [currentStep, setCurrentStep] = useState(0)
   const [direction, setDirection] = useState(1)
-  const [bookingResult, setBookingResult] = useState<any>(null)
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const createBooking = useCreateBooking()
+  const router = useRouter()
 
   const methods = useForm<BookingFormData>({
     resolver: zodResolver(bookingSchema),
@@ -103,7 +98,7 @@ export default function BookingWizard() {
     const isValid = await trigger(fields)
     if (isValid) {
       setDirection(1)
-      setCurrentStep((prev) => Math.min(prev + 1, STEPS.length - 1))
+      setCurrentStep((prev) => Math.min(prev + 1, TOTAL_STEPS - 1))
     }
   }, [currentStep, trigger])
 
@@ -116,7 +111,6 @@ export default function BookingWizard() {
     async (paymentMethod: 'ONLINE' | 'AT_CLINIC') => {
       methods.setValue('paymentMethod', paymentMethod)
 
-      // Trigger full validation
       const isValid = await trigger()
       if (!isValid) return
 
@@ -128,9 +122,9 @@ export default function BookingWizard() {
         patient_dob: values.patientDob,
         patient_gender: values.patientGender,
         patient_address: values.patientAddress,
-        existing_patient_id: values.existingPatientId,
+        existing_patient_id: values.existingPatientId ? Number(values.existingPatientId) : undefined,
         specialization: values.specialization,
-        doctor_id: values.doctorId,
+        doctor_id: Number(values.doctorId),
         symptoms: values.symptoms,
         scheduled_date: values.scheduledDate,
         scheduled_time: values.scheduledTime,
@@ -138,167 +132,91 @@ export default function BookingWizard() {
       }
 
       try {
-        const result = await createBooking.mutateAsync(payload)
-        setBookingResult(result)
-        setDirection(1)
-        setCurrentStep(4) // Success step
+        const result = await createBooking.mutateAsync({ data: payload, turnstileToken: turnstileToken ?? undefined })
+        sessionStorage.setItem('bookingResult', JSON.stringify(result))
+        const isPriority = result.queue_type === 'PRIORITY'
+        router.push(`/booking/success?code=${result.booking_id}&priority=${isPriority ? '1' : '0'}`)
       } catch {
-        // Error handled by mutation onError
+        setTurnstileToken(null) // force re-verify on error
       }
     },
-    [methods, trigger, getValues, createBooking]
+    [methods, trigger, getValues, createBooking, router, turnstileToken]
   )
 
-  const handleReset = useCallback(() => {
-    methods.reset()
-    setBookingResult(null)
-    setCurrentStep(0)
-    setDirection(-1)
-  }, [methods])
-
-  // Success screen
-  if (currentStep === 4 && bookingResult) {
-    return <BookingSuccess result={bookingResult} onReset={handleReset} />
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Stepper Progress Bar */}
-      <div className="px-2" id="booking-stepper">
-        <div className="flex items-center justify-between relative">
-          {/* Connecting lines */}
-          <div className="absolute top-5 left-0 right-0 flex items-center px-6">
-            {STEPS.slice(0, -1).map((_, index) => (
-              <div
-                key={`line-${index}`}
-                className="flex-1 h-[2px] mx-1 rounded-full transition-all duration-300"
-                style={{
-                  backgroundColor:
-                    index < currentStep
-                      ? 'rgb(var(--accent))'
-                      : 'rgb(var(--border))',
-                }}
-              />
-            ))}
-          </div>
-
-          {/* Step circles */}
-          {STEPS.map((step, index) => {
-            const isCompleted = index < currentStep
-            const isActive = index === currentStep
-            const isFuture = index > currentStep
-
-            return (
-              <div
-                key={step.label}
-                className="flex flex-col items-center relative z-10"
-              >
-                <motion.div
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold transition-all duration-300"
-                  style={{
-                    backgroundColor: isCompleted
-                      ? 'rgb(var(--accent))'
-                      : isActive
-                        ? 'rgb(var(--primary))'
-                        : 'rgb(var(--card))',
-                    color: isCompleted || isActive
-                      ? 'white'
-                      : 'rgb(var(--muted-foreground))',
-                    border: isFuture
-                      ? '2px solid rgb(var(--border))'
-                      : 'none',
-                    boxShadow: isActive ? '0 0 0 4px rgb(var(--primary) / 0.15)' : 'none',
-                  }}
-                  animate={{
-                    scale: isActive ? 1.05 : 1,
-                  }}
-                  transition={{ duration: 0.2 }}
-                >
-                  {isCompleted ? (
-                    <Check size={18} strokeWidth={3} />
-                  ) : (
-                    index + 1
-                  )}
-                </motion.div>
-                <span
-                  className="text-xs mt-1.5 font-medium whitespace-nowrap"
-                  style={{
-                    color: isActive
-                      ? 'rgb(var(--primary))'
-                      : isCompleted
-                        ? 'rgb(var(--accent))'
-                        : 'rgb(var(--muted-foreground))',
-                  }}
-                >
-                  {step.label}
-                </span>
-              </div>
-            )
-          })}
+    <div className="flex flex-col min-h-screen">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+        <div className="px-5 h-14 flex items-center justify-between">
+          <KimThanhLogo id="booking-home-link" />
+          <span className="text-xs text-slate-500">
+            Bước {currentStep + 1}/{TOTAL_STEPS}
+          </span>
         </div>
+        {/* Progress bar */}
+        <div className="h-1 bg-slate-100">
+          <div
+            className="h-1 bg-blue-600 transition-all duration-300"
+            style={{ width: `${((currentStep + 1) / TOTAL_STEPS) * 100}%` }}
+          />
+        </div>
+      </header>
+
+      {/* Scrollable Step Content */}
+      <div className="flex-1 px-5 py-6">
+        <FormProvider {...methods}>
+          <div className="relative overflow-hidden min-h-[400px]">
+            <AnimatePresence mode="wait" custom={direction}>
+              <motion.div
+                key={currentStep}
+                custom={direction}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{
+                  x: { type: 'spring', stiffness: 300, damping: 30 },
+                  opacity: { duration: 0.2 },
+                }}
+              >
+                {currentStep === 0 && <StepPatientInfo />}
+                {currentStep === 1 && <StepSelectService />}
+                {currentStep === 2 && <StepSelectDateTime />}
+                {currentStep === 3 && (
+                  <StepConfirmation
+                    onSubmit={handleSubmit}
+                    isSubmitting={createBooking.isPending}
+                    turnstileToken={turnstileToken}
+                    onTurnstileToken={setTurnstileToken}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </FormProvider>
       </div>
 
-      {/* Step Content */}
-      <FormProvider {...methods}>
-        <div className="relative overflow-hidden min-h-[400px]">
-          <AnimatePresence mode="wait" custom={direction}>
-            <motion.div
-              key={currentStep}
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{
-                x: { type: 'spring', stiffness: 300, damping: 30 },
-                opacity: { duration: 0.2 },
-              }}
-            >
-              {currentStep === 0 && <StepPatientInfo />}
-              {currentStep === 1 && <StepSelectService />}
-              {currentStep === 2 && <StepSelectDateTime />}
-              {currentStep === 3 && (
-                <StepConfirmation
-                  onSubmit={handleSubmit}
-                  isSubmitting={createBooking.isPending}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </FormProvider>
-
-      {/* Navigation Buttons */}
+      {/* Sticky Footer Nav — hidden on confirmation step (has its own submit buttons) */}
       {currentStep < 3 && (
-        <div className="flex gap-3 pt-2">
+        <div className="sticky bottom-0 bg-white border-t border-slate-200 p-4 flex gap-2">
           {currentStep > 0 && (
-            <Button
+            <button
               id="booking-back-btn"
-              variant="ghost"
-              size="lg"
+              type="button"
               onClick={handleBack}
-              className="flex-1"
-              style={{
-                borderRadius: 'var(--radius)',
-                minHeight: '48px',
-              }}
+              className="px-4 py-3 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
             >
-              Quay lại
-            </Button>
+              ← Quay lại
+            </button>
           )}
-          <Button
+          <button
             id="booking-next-btn"
-            variant="primary"
-            size="lg"
+            type="button"
             onClick={handleNext}
-            className="flex-1"
-            style={{
-              borderRadius: 'var(--radius)',
-              minHeight: '48px',
-            }}
+            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold transition-colors"
           >
-            Tiếp tục
-          </Button>
+            Tiếp tục →
+          </button>
         </div>
       )}
     </div>

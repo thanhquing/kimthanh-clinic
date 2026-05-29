@@ -76,15 +76,15 @@ export function useAuth() {
     }
   }, [hasCheckedAuth, checkAuth])
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string, turnstileToken?: string) => {
     try {
       console.log('Login attempt:', { username, password });
-      
+
       // Clear any existing auth state before attempting login
       localStorage.clear()
       setAuthState(prev => ({ ...prev, isLoading: true, error: null }))
-      
-      const response = await authAPI.login({ username, password })
+
+      const response = await authAPI.login({ username, password, turnstileToken })
       console.log('Login response:', response);
       
       if (!response?.access_token || !response?.user) {

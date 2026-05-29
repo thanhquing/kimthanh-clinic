@@ -39,7 +39,7 @@
 | TASK-UI-01 | `landing.html` | `/` (public) | 🟢 DONE | P1 |
 | TASK-UI-02 | `login.html` | `/auth/login` | 🟢 DONE | P3 |
 | TASK-UI-03 | `booking.html` | `/booking` | 🟡 PARTIAL | P2 |
-| TASK-UI-04 | `booking-success.html` | `/booking/success` | 🔴 MISSING | P2 |
+| TASK-UI-04 | `booking-success.html` | `/booking/success` | 🟡 PARTIAL | P2 |
 | TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟡 PARTIAL | P3 |
 | TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟡 PARTIAL | P3 |
 | TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🔴 MISSING | P1 |
@@ -94,21 +94,27 @@
 - **Route**: `/booking`
 - **UI scope**: 4 bước: thông tin BN (phone lookup) → chọn chuyên khoa+BS → chọn ngày+slot → review + thanh toán (VietQR pre-pay ưu tiên / tại quầy).
 - **API/DB scope**: `GET /public/specializations`, `GET /public/doctors`, `GET /public/slots`, `POST /public/patient-lookup`, `POST /public/booking/create` (đã có). `POST /public/payments/intent` cho VietQR pre-pay (chưa có).
+- **Done**:
+  - [x] FE: layout `/booking/layout.tsx` — `max-w-[480px]` container, white bg, shadow.
+  - [x] FE: sticky header (logo + "Bước N/4" + 3px progress bar) + sticky footer nav trong `BookingWizard`.
+  - [x] FE: redirect sang `/booking/success` qua `sessionStorage` sau khi tạo lịch thành công.
+  - [x] FE: `/booking/success/page.tsx` — đọc `sessionStorage`, render `BookingSuccess`, clear on reset.
 - **Pending**:
-  - [ ] FE: port sticky header + progress bar theo mock; redirect sang `/booking/success` sau khi tạo.
   - [ ] BE: `POST /public/payments/intent` + table `payment_intents` (gateway VietQR sandbox).
   - [ ] FE: wire option "Thanh toán trước qua VietQR" → payment intent + redirect / inline QR.
 
 ---
 
-### TASK-UI-04 — Booking success [🔴 MISSING]
+### TASK-UI-04 — Booking success [🟡 PARTIAL]
 - **Mock**: `booking-success.html`
 - **Route**: `/booking/success?code=KT-102`
 - **UI scope**: Container 480px; emoji 🎉; gradient card STT to + badge ưu tiên (`?priority=1`); QR SVG; info lịch hẹn; 2 buttons (Lưu QR, Đặt lịch khác).
 - **API/DB scope**: `GET /public/appointments/{code}` (chưa có) — public read by code, trả về non-PHI fields (queue_no, doctor_name, scheduled_at, fee, is_priority).
+- **Done**:
+  - [x] FE: `src/app/booking/success/page.tsx` — đọc `sessionStorage` (fallback tạm, không cần BE), render `BookingSuccess`. Redirect về `/booking` nếu không có data.
 - **Pending**:
-  - [ ] BE: endpoint `GET /public/appointments/{code}` trong `routers/public_booking.py`.
-  - [ ] FE: `src/app/booking/success/page.tsx` đọc query `?code=...`, fetch detail.
+  - [ ] BE: endpoint `GET /public/appointments/{code}` trong `routers/public_booking.py` (để share link / refresh page hoạt động).
+  - [ ] FE: upgrade từ `sessionStorage` → fetch từ BE khi `GET /public/appointments/{code}` sẵn.
   - [ ] FE: QR component dùng `qrcode.react`; nút "Lưu ảnh QR" (canvas → png download).
 
 ---

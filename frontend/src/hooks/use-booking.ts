@@ -43,7 +43,8 @@ export function useLookupPatient() {
 
 export function useCreateBooking() {
   return useMutation({
-    mutationFn: (data: PublicBookingCreate) => bookingAPI.createBooking(data),
+    mutationFn: ({ data, turnstileToken }: { data: PublicBookingCreate; turnstileToken?: string }) =>
+      bookingAPI.createBooking(data, turnstileToken),
     onSuccess: () => {
       toast.success('Đặt lịch thành công!')
     },

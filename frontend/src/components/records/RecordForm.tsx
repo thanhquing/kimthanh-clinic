@@ -30,7 +30,11 @@ export default function RecordForm({ onRecordAdded, patients = [], doctors = [] 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await createRecord.mutateAsync(form as RecordCreate);
+    await createRecord.mutateAsync({
+      ...form,
+      patient_id: Number(form.patient_id),
+      doctor_id: Number(form.doctor_id),
+    } as RecordCreate);
     setForm({ patient_id: "", doctor_id: "", visit_date: "", chief_complaint: "", diagnosis: "", treatment_plan: "", prescription_notes: "", notes: "" });
     onRecordAdded?.();
   };

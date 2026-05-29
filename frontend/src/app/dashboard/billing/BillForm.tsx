@@ -37,10 +37,12 @@ export default function BillForm({ onBillAdded, patients }: { onBillAdded?: () =
       total_price: form.subtotal,
     };
     const billData: BillCreate = {
-      patient_id: form.patient_id,
+      patient_id: Number(form.patient_id),
       bill_date: now,
       due_date: new Date(form.due_date).toISOString(),
       subtotal: form.subtotal,
+      tax_amount: 0,
+      discount_amount: 0,
       total_amount: form.subtotal,
       notes: form.notes || undefined,
       bill_items: [billItem],

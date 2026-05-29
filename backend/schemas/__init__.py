@@ -26,7 +26,7 @@ from .auth import (
     PasswordResetRequest, PasswordResetConfirmRequest,
     UserSession, UserSecurityInfo,
 )
-from .common import PaginatedResponse, SuccessResponse, ErrorResponse
+from .common import PaginatedResponse, SuccessResponse, ErrorResponse, StandardResponse
 from .dashboard import DashboardStats
 from .queue import QueuePatientBase, RoomDisplayResponse, CallNextRequest, NoShowRequest
 from .public_booking import (

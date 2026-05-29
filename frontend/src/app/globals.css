@@ -2,104 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-*:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
-}
-
 /* ===========================================================================
- * KimThanh Clinic — Design Tokens
- * Source of truth: frontend/mocks/shared.css
- * Stack: Inter (UI) + JetBrains Mono (numeric/code) · Tailwind slate + blue
- * Locale: vi-VN · Currency: VND (₫)
+ * KimThanh Clinic — Global styles
+ * Mirrors frontend/mocks/shared.css exactly.
+ * Do NOT add abstraction classes here (no .btn, .input, .form-input, etc.).
+ * Use Tailwind utility classes directly in components instead.
  * =========================================================================*/
 
-:root {
-  /* --- Surfaces & text (slate) --- */
-  --background: 248 250 252;        /* slate-50  */
-  --foreground: 15 23 42;           /* slate-900 */
-  --card: 255 255 255;
-  --card-foreground: 15 23 42;
-  --popover: 255 255 255;
-  --popover-foreground: 15 23 42;
-  --muted: 241 245 249;              /* slate-100 */
-  --muted-foreground: 100 116 139;   /* slate-500 */
-  --border: 226 232 240;             /* slate-200 */
-  --input: 255 255 255;
-  --ring: 37 99 235;                  /* blue-600 */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@700;800&display=swap');
 
-  /* --- Brand & accents --- */
-  --primary: 37 99 235;               /* #2563EB blue-600 */
-  --primary-foreground: 255 255 255;
-  --primary-700: 29 78 216;           /* #1D4ED8 blue-700 */
-  --secondary: 100 116 139;           /* slate-500 */
-  --secondary-foreground: 255 255 255;
-  --accent: 22 163 74;                /* green-600 */
-  --accent-foreground: 255 255 255;
-
-  /* --- Healthcare status (used by .badge-* and status utilities) --- */
-  --health-success: 22 163 74;        /* #16A34A green-600 */
-  --health-warning: 245 158 11;       /* #F59E0B amber-500 */
-  --health-error: 220 38 38;          /* #DC2626 red-600 */
-  --health-info: 37 99 235;           /* #2563EB blue-600 */
-  --health-orange: 234 88 12;         /* #EA580C orange-600 */
-
-  /* --- Slate scale (mirrors mocks) --- */
-  --slate-50:  248 250 252;
-  --slate-100: 241 245 249;
-  --slate-200: 226 232 240;
-  --slate-400: 148 163 184;
-  --slate-500: 100 116 139;
-  --slate-600: 71 85 105;
-  --slate-700: 51 65 85;
-  --slate-800: 30 41 59;
-  --slate-900: 15 23 42;
-
-  /* --- Radius (Tailwind defaults, kept) --- */
-  --radius: 8px;
-  --radius-sm: 6px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-
-  /* --- Shadows --- */
-  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
-  --shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.08);
-  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.1), 0 2px 4px -2px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.05);
-  --shadow-xl: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
-
-  /* --- Typography --- */
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* --- Transitions --- */
-  --transition-fast: 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
-  --transition-normal: 250ms cubic-bezier(0.25, 0.1, 0.25, 1);
-}
-
-/* ===== Base ===== */
-* { box-sizing: border-box; }
-
-html {
-  scroll-behavior: smooth;
-  font-family: var(--font-sans);
-}
-
-body {
-  background-color: rgb(var(--background));
-  color: rgb(var(--foreground));
-  font-family: var(--font-sans);
+html, body {
+  font-family: 'Inter', system-ui, sans-serif;
+  color: #1E293B;       /* slate-800 */
+  background: #F8FAFC;  /* slate-50 */
+  margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: 'rlig' 1, 'calt' 1;
 }
 
-.mono { font-family: var(--font-mono); }
+* { box-sizing: border-box; }
 
-/* ===========================================================================
- * Badges — mirrors frontend/mocks/shared.css
- * Use either semantic (.badge-success/...) or mock-aligned (.b-confirmed/...)
- * =========================================================================*/
+html { scroll-behavior: smooth; }
+
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* ===== Badges — mirrors shared.css exactly ===== */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -108,10 +35,8 @@ body {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  line-height: 1;
 }
 
-/* Status (mock parity) */
 .b-priority   { background: #FEF3C7; color: #92400E; }
 .b-normal     { background: #E2E8F0; color: #334155; }
 .b-scheduled  { background: #E2E8F0; color: #334155; }
@@ -124,13 +49,7 @@ body {
 .b-pending    { background: #FEF3C7; color: #92400E; }
 .b-partial    { background: #DBEAFE; color: #1E40AF; }
 
-/* Semantic aliases (kept for existing app usage) */
-.badge-success { background-color: rgb(var(--health-success) / 0.12); color: rgb(var(--health-success)); }
-.badge-warning { background-color: rgb(var(--health-warning) / 0.15); color: #92400E; }
-.badge-error   { background-color: rgb(var(--health-error) / 0.12); color: rgb(var(--health-error)); }
-.badge-info    { background-color: rgb(var(--health-info) / 0.12); color: rgb(var(--health-info)); }
-
-/* ===== Avatar circle ===== */
+/* ===== Avatar ===== */
 .avatar {
   display: inline-flex;
   align-items: center;
@@ -145,19 +64,11 @@ body {
 .scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
 .scrollbar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: rgb(var(--muted)); border-radius: 4px; }
-::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: rgb(var(--muted-foreground)); }
+::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
 
-/* ===== Status text utilities ===== */
-.status-success { color: rgb(var(--health-success)); }
-.status-warning { color: rgb(var(--health-warning)); }
-.status-error   { color: rgb(var(--health-error)); }
-.status-info    { color: rgb(var(--health-info)); }
-
-/* ===========================================================================
- * Animations / decorative — kept from previous design system
- * =========================================================================*/
+/* ===== Marquee (TV display) ===== */
 .marquee {
   display: inline-block;
   white-space: nowrap;
@@ -168,19 +79,21 @@ body {
   100% { transform: translateX(-100%); }
 }
 
+/* ===== Pulse dot (online/live indicator) ===== */
 .pulse-dot {
   display: inline-block;
   width: 8px;
   height: 8px;
-  background: rgb(var(--health-success));
+  background: #16A34A;
   border-radius: 999px;
   animation: pulse 1.5s ease-in-out infinite;
 }
 @keyframes pulse {
   0%, 100% { opacity: 1; }
-  50%      { opacity: 0.4; }
+  50%       { opacity: 0.4; }
 }
 
+/* ===== Skeleton loading ===== */
 .skeleton,
 .loading-skeleton {
   background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
@@ -191,19 +104,6 @@ body {
 @keyframes sk {
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-.loading-spinner {
-  width: 24px;
-  height: 24px;
-  border: 2px solid rgb(var(--border));
-  border-top: 2px solid rgb(var(--primary));
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
 }
 
 /* ===== Reduced motion ===== */

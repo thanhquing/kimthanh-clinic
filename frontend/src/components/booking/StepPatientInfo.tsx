@@ -2,10 +2,12 @@
 
 import { useFormContext } from 'react-hook-form'
 import { Search, UserCheck } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { useLookupPatient } from '@/hooks/use-booking'
 import type { BookingFormData } from './BookingWizard'
+
+const inputCls = 'w-full border border-slate-300 rounded-lg px-3 py-3 text-sm bg-white text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150'
+const labelCls = 'block text-sm font-medium text-slate-700 mb-1.5'
 
 export default function StepPatientInfo() {
   const {
@@ -21,161 +23,108 @@ export default function StepPatientInfo() {
 
   const handleLookup = async () => {
     if (!phone || phone.length < 10) return
-
     try {
-      const result = await lookupPatient.mutateAsync(phone)
-      if (result?.data) {
-        const patient = result.data
+      const patient = await lookupPatient.mutateAsync(phone)
+      if (patient?.found) {
         setValue('patientFirstName', patient.first_name || '', { shouldValidate: true })
         setValue('patientLastName', patient.last_name || '', { shouldValidate: true })
-        setValue('patientDob', patient.dob || '', { shouldValidate: true })
-        setValue('patientGender', patient.gender || 'male', { shouldValidate: true })
-        setValue('patientAddress', patient.address || '', { shouldValidate: true })
-        setValue('existingPatientId', patient.id)
+        setValue('patientDob', patient.date_of_birth || '', { shouldValidate: true })
+        setValue('patientGender', (patient.gender as 'male' | 'female' | 'other') || 'male', { shouldValidate: true })
+        setValue('existingPatientId', patient.patient_id ? String(patient.patient_id) : undefined)
       }
     } catch {
-      // Patient not found - that's OK, user fills manually
+      // Patient not found — user fills manually
     }
   }
 
   return (
     <div className="space-y-5" id="step-patient-info">
-      {/* Section title */}
       <div>
-        <h2
-          className="text-xl font-semibold"
-          style={{ color: 'rgb(var(--foreground))' }}
-        >
-          Thông tin bệnh nhân
-        </h2>
-        <p
-          className="text-sm mt-1"
-          style={{ color: 'rgb(var(--muted-foreground))' }}
-        >
-          Nhập số điện thoại để tra cứu hồ sơ hoặc điền thông tin mới
-        </p>
+        <h2 className="text-xl font-bold text-slate-900">Thông tin bệnh nhân</h2>
+        <p className="text-sm text-slate-500 mt-1">Đã từng khám tại đây? Nhập SĐT để tự điền.</p>
       </div>
 
-      {/* Existing patient badge */}
       {existingPatientId && (
-        <div
-          className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium"
-          style={{
-            backgroundColor: 'rgb(var(--accent) / 0.1)',
-            color: 'rgb(var(--accent))',
-          }}
-          id="existing-patient-badge"
-        >
+        <div className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium bg-green-50 text-green-700 border border-green-200" id="existing-patient-badge">
           <UserCheck size={16} />
           Bệnh nhân đã có hồ sơ
         </div>
       )}
 
       {/* Phone lookup */}
-      <div className="space-y-2">
-        <label className="form-label">Số điện thoại *</label>
+      <label className="block">
+        <span className={labelCls}>Số điện thoại *</span>
         <div className="flex gap-2">
-          <div className="flex-1">
-            <Input
-              id="patient-phone-input"
-              type="tel"
-              placeholder="0912 345 678"
-              {...register('patientPhone')}
-              error={errors.patientPhone?.message}
-            />
-          </div>
-          <Button
+          <input
+            id="patient-phone-input"
+            type="tel"
+            placeholder="0901 234 567"
+            className={`flex-1 ${inputCls} ${errors.patientPhone ? 'border-red-500 focus:border-red-500 focus:ring-red-100' : ''}`}
+            {...register('patientPhone')}
+          />
+          <button
             id="patient-lookup-btn"
             type="button"
-            variant="outline"
             onClick={handleLookup}
-            loading={lookupPatient.isPending}
-            icon={<Search size={16} />}
-            style={{
-              minHeight: '48px',
-              borderRadius: 'var(--radius)',
-              minWidth: '100px',
-            }}
+            disabled={lookupPatient.isPending}
+            className="flex items-center gap-1.5 px-4 py-3 bg-slate-900 hover:bg-slate-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap"
           >
+            {lookupPatient.isPending ? <LoadingSpinner size="sm" /> : <Search size={15} />}
             Tra cứu
-          </Button>
+          </button>
         </div>
-      </div>
+        {errors.patientPhone && <p className="mt-1 text-sm text-red-500">{errors.patientPhone.message}</p>}
+      </label>
 
       {/* Name fields */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <label className="form-label">Họ *</label>
-          <Input
-            id="patient-firstname-input"
-            placeholder="Nguyễn"
-            {...register('patientFirstName')}
-            error={errors.patientFirstName?.message}
-          />
-        </div>
-        <div className="space-y-2">
-          <label className="form-label">Tên *</label>
-          <Input
-            id="patient-lastname-input"
-            placeholder="Văn A"
-            {...register('patientLastName')}
-            error={errors.patientLastName?.message}
-          />
-        </div>
+        <label className="block">
+          <span className={labelCls}>Họ *</span>
+          <input id="patient-firstname-input" placeholder="Nguyễn" className={`${inputCls} ${errors.patientFirstName ? 'border-red-500' : ''}`} {...register('patientFirstName')} />
+          {errors.patientFirstName && <p className="mt-1 text-sm text-red-500">{errors.patientFirstName.message}</p>}
+        </label>
+        <label className="block">
+          <span className={labelCls}>Tên *</span>
+          <input id="patient-lastname-input" placeholder="Văn A" className={`${inputCls} ${errors.patientLastName ? 'border-red-500' : ''}`} {...register('patientLastName')} />
+          {errors.patientLastName && <p className="mt-1 text-sm text-red-500">{errors.patientLastName.message}</p>}
+        </label>
       </div>
 
       {/* Date of birth */}
-      <div className="space-y-2">
-        <label className="form-label">Ngày sinh *</label>
+      <label className="block">
+        <span className={labelCls}>Ngày sinh *</span>
         <input
           id="patient-dob-input"
           type="date"
-          className="form-input"
+          className={`${inputCls} ${errors.patientDob ? 'border-red-500' : ''}`}
           {...register('patientDob')}
-          style={{ minHeight: '48px' }}
         />
-        {errors.patientDob && (
-          <p className="text-sm text-red-500 animate-fade-in">
-            {errors.patientDob.message}
-          </p>
-        )}
-      </div>
+        {errors.patientDob && <p className="mt-1 text-sm text-red-500">{errors.patientDob.message}</p>}
+      </label>
 
       {/* Gender */}
-      <div className="space-y-2">
-        <label className="form-label">Giới tính *</label>
+      <div>
+        <span className={labelCls}>Giới tính *</span>
         <div className="grid grid-cols-3 gap-2" id="patient-gender-select">
-          {[
+          {([
             { value: 'male', label: 'Nam' },
             { value: 'female', label: 'Nữ' },
             { value: 'other', label: 'Khác' },
-          ].map((option) => {
-            const selected = watch('patientGender') === option.value
+          ] as const).map((opt) => {
+            const sel = watch('patientGender') === opt.value
             return (
               <button
-                key={option.value}
+                key={opt.value}
                 type="button"
-                id={`gender-${option.value}`}
-                onClick={() =>
-                  setValue('patientGender', option.value as BookingFormData['patientGender'], {
-                    shouldValidate: true,
-                  })
-                }
-                className="py-3 px-4 rounded-xl text-sm font-medium transition-all duration-200"
-                style={{
-                  backgroundColor: selected
-                    ? 'rgb(var(--primary))'
-                    : 'rgb(var(--input))',
-                  color: selected
-                    ? 'white'
-                    : 'rgb(var(--foreground))',
-                  border: selected
-                    ? '2px solid rgb(var(--primary))'
-                    : '1px solid rgb(var(--border))',
-                  minHeight: '48px',
-                }}
+                id={`gender-${opt.value}`}
+                onClick={() => setValue('patientGender', opt.value, { shouldValidate: true })}
+                className={`py-3 px-4 rounded-lg text-sm font-medium border transition-colors duration-150 ${
+                  sel
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                }`}
               >
-                {option.label}
+                {opt.label}
               </button>
             )
           })}
@@ -183,22 +132,18 @@ export default function StepPatientInfo() {
       </div>
 
       {/* Address */}
-      <div className="space-y-2">
-        <label className="form-label">Địa chỉ *</label>
+      <label className="block">
+        <span className={labelCls}>Địa chỉ *</span>
         <textarea
           id="patient-address-input"
-          className="form-input resize-none"
           rows={2}
           placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
-          {...register('patientAddress')}
+          className={`${inputCls} resize-none`}
           style={{ minHeight: '80px' }}
+          {...register('patientAddress')}
         />
-        {errors.patientAddress && (
-          <p className="text-sm text-red-500 animate-fade-in">
-            {errors.patientAddress.message}
-          </p>
-        )}
-      </div>
+        {errors.patientAddress && <p className="mt-1 text-sm text-red-500">{errors.patientAddress.message}</p>}
+      </label>
     </div>
   )
 }

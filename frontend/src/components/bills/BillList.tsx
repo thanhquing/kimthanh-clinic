@@ -52,7 +52,7 @@ export default function BillList({ bills: initialBills }: BillListProps) {
     }
   };
 
-  const handleDeleteBill = async (billId: string) => {
+  const handleDeleteBill = async (billId: string | number) => {
     if (!confirm(t('billing.msgConfirmDelete'))) return;
     try {
       await deleteBill.mutateAsync(billId);
@@ -71,7 +71,7 @@ export default function BillList({ bills: initialBills }: BillListProps) {
     setShowAddForm(true);
   };
 
-  const getPatientName = (patientId: string) => {
+  const getPatientName = (patientId: string | number) => {
     const patient = patients.find(p => String(p.id) === String(patientId));
     return patient ? `${patient.first_name} ${patient.last_name}` : `${t('billing.patient')} ${patientId}`;
   };
