@@ -42,7 +42,7 @@
 | TASK-UI-04 | `booking-success.html` | `/booking/success` | 🟢 DONE | P2 |
 | TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟢 DONE | P3 |
 | TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟢 DONE | P3 |
-| TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🔴 MISSING | P1 |
+| TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🟢 DONE | P1 |
 | TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟡 PARTIAL | P1 |
 | TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟡 PARTIAL | P1 |
 | TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🔴 MISSING | P1 |
@@ -155,17 +155,20 @@
 
 ---
 
-### TASK-UI-07 — Check-in (lễ tân) [🔴 MISSING]
+### TASK-UI-07 — Check-in (lễ tân) [🟢 DONE]
+
 - **Mock**: `checkin.html`
 - **Route**: `/dashboard/checkin`
 - **UI scope**: Gradient hero "Quét QR / nhập SĐT-Mã"; input + nút Tìm + Scan QR; BN card kết quả + nút "Check-in"; today appointments table với filter tabs.
-- **API/DB scope**: `PUT /appointments/{id}/status` (đã có). `GET /appointments/lookup?q=` (chưa có — search phone OR code OR QR token). Queue entry auto-create khi status=CHECKED_IN (verify logic hiện tại).
-- **Pending**:
-  - [ ] BE: `GET /appointments/lookup?q=` (server-side OR query phone/code/QR).
-  - [ ] BE: verify `PUT /appointments/{id}/status=CHECKED_IN` tự tạo queue entry.
-  - [ ] FE: page + QR scanner component (`html5-qrcode` hoặc BarcodeDetector).
-  - [ ] FE: filter tabs (Tất cả / Chưa đến / Đã check-in / Đang khám / Xong).
-  - [ ] FE: menu item "Check-in" vào sidebar.
+- **API/DB scope**: Trong codebase này "CHECKED_IN" = `appointment.check_in_time IS NOT NULL` (không cần bảng queue riêng — `/admin/queue/room-display` đã lọc theo `status=SCHEDULED + check_in_time IS NOT NULL`).
+- **Done**:
+  - [x] BE: `GET /appointments/lookup?q=` — match phone / appointment_id / queue_number / patient_id trong ngày hôm nay (require_staff, limit 20).
+  - [x] BE: `GET /appointments/today` — list lịch hôm nay kèm patient + doctor cho table check-in (schema `AppointmentCheckinLookup`).
+  - [x] BE: `POST /appointments/{id}/check-in` — set `check_in_time=now()`, sinh `queue_number` nếu thiếu, audit log, broadcast websocket queue update. Idempotent với BN đã check-in.
+  - [x] FE: `src/app/dashboard/checkin/page.tsx` — gradient hero, search form, kết quả patient card, today table với 5 filter tabs (Tất cả / Chưa đến / Đã check-in / Đang khám / Xong) + count badges.
+  - [x] FE: QR scanner dùng native `BarcodeDetector` API (Chrome/Edge/Android); fallback message khi browser không hỗ trợ; auto-parse URL dạng `/public/checkin/{appointment_id}` từ QR generated bởi booking flow.
+  - [x] FE: `appointmentsAPI.lookup` / `listToday` / `checkIn` + type `AppointmentCheckinLookup` trong `lib/api.ts`.
+  - [x] FE: sidebar item "Check-in" + route constant `CHECKIN` + translations vi/en `nav.checkin`.
 
 ---
 

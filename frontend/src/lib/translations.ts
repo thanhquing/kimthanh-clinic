@@ -7,6 +7,7 @@ export const translations: Record<Language, Record<string, string>> = {
   vi: {
     // Sidebar Navigation
     'nav.dashboard': 'Tổng quan',
+    'nav.checkin': 'Check-in',
     'nav.patients': 'Bệnh nhân',
     'nav.doctors': 'Bác sĩ',
     'nav.appointments': 'Lịch hẹn',
@@ -420,6 +421,7 @@ export const translations: Record<Language, Record<string, string>> = {
   en: {
     // Sidebar Navigation
     'nav.dashboard': 'Dashboard',
+    'nav.checkin': 'Check-in',
     'nav.patients': 'Patients',
     'nav.doctors': 'Doctors',
     'nav.appointments': 'Appointments',

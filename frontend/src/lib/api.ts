@@ -178,6 +178,25 @@ export const doctorsAPI = {
 
 // ── Appointments ──────────────────────────────────────────────────────────────
 
+export interface AppointmentCheckinLookup {
+  id: number
+  appointment_id: string
+  scheduled_datetime: string
+  status: AppointmentStatusEnum
+  queue_number: string | null
+  queue_type: string | null
+  is_paid: boolean
+  check_in_time: string | null
+  reason: string | null
+  patient_id: number
+  patient_code: string
+  patient_name: string
+  patient_phone: string | null
+  doctor_id: number
+  doctor_name: string
+  doctor_specialization: string | null
+}
+
 export const appointmentsAPI = {
   getAll: (params?: AppointmentSearchParams): Promise<Appointment[]> =>
     apiClient.get('/appointments/', { params }).then((res) => res.data),
@@ -196,6 +215,21 @@ export const appointmentsAPI = {
 
   delete: (id: string | number): Promise<null> =>
     apiClient.delete(`/appointments/${id}`).then((res) => res.data),
+
+  lookup: (q: string): Promise<AppointmentCheckinLookup[]> =>
+    apiClient
+      .get<AppointmentCheckinLookup[]>('/appointments/lookup', { params: { q } })
+      .then((res) => res.data as AppointmentCheckinLookup[]),
+
+  listToday: (): Promise<AppointmentCheckinLookup[]> =>
+    apiClient
+      .get<AppointmentCheckinLookup[]>('/appointments/today')
+      .then((res) => res.data as AppointmentCheckinLookup[]),
+
+  checkIn: (id: number): Promise<AppointmentCheckinLookup> =>
+    apiClient
+      .post<AppointmentCheckinLookup>(`/appointments/${id}/check-in`)
+      .then((res) => res.data as AppointmentCheckinLookup),
 }
 
 // ── Billing ───────────────────────────────────────────────────────────────────

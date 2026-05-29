@@ -66,6 +66,12 @@ const NAV_ICONS = [
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
       </svg>
   ),
+  // Check-in (QR code icon)
+  (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 4h2m4-4h-2m-2 0h-2m4 4v2m-4 0h-2v-2m2-2h2v2" />
+      </svg>
+  ),
 ];
 
 export function Sidebar() {
@@ -76,6 +82,7 @@ export function Sidebar() {
 
   const NAV = [
     { label: t('nav.dashboard'), href: ROUTES.DASHBOARD, icon: NAV_ICONS[0] },
+    { label: t('nav.checkin'), href: ROUTES.CHECKIN, icon: NAV_ICONS[9] },
     { label: 'Phòng khám', href: '/dashboard/consultation', icon: NAV_ICONS[2] },
     { label: t('nav.patients'), href: ROUTES.PATIENTS, icon: NAV_ICONS[1] },
     { label: t('nav.doctors'), href: ROUTES.DOCTORS, icon: NAV_ICONS[2] },

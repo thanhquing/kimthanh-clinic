@@ -55,6 +55,26 @@ class Appointment(AppointmentBase):
         from_attributes = True
 
 
+class AppointmentCheckinLookup(BaseModel):
+    """Compact appointment payload for the reception check-in screen."""
+    id: int
+    appointment_id: str
+    scheduled_datetime: datetime
+    status: AppointmentStatusEnum
+    queue_number: Optional[str] = None
+    queue_type: Optional[str] = None
+    is_paid: bool = False
+    check_in_time: Optional[datetime] = None
+    reason: Optional[str] = None
+    patient_id: int
+    patient_code: str
+    patient_name: str
+    patient_phone: Optional[str] = None
+    doctor_id: int
+    doctor_name: str
+    doctor_specialization: Optional[str] = None
+
+
 class SmartAppointmentRequest(BaseModel):
     patient_id: int
     doctor_id: int

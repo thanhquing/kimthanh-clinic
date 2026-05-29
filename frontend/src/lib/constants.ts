@@ -10,6 +10,7 @@ export const ROUTES = {
   ANALYTICS: '/dashboard/analytics',
   SYSTEM: '/dashboard/system',
   CONSULTATION: '/dashboard/consultation',
+  CHECKIN: '/dashboard/checkin',
   AUDIT_LOGS: '/dashboard/audit-logs',
   BOOKING: '/booking',
 } as const

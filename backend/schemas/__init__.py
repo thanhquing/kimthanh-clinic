@@ -6,7 +6,7 @@ from .patient import (
 from .doctor import DoctorBase, DoctorCreate, DoctorUpdate, Doctor
 from .appointment import (
     AppointmentBase, AppointmentCreate, AppointmentUpdate, Appointment,
-    AppointmentStatusEnum, SmartAppointmentRequest,
+    AppointmentStatusEnum, SmartAppointmentRequest, AppointmentCheckinLookup,
 )
 from .billing import (
     BillItemBase, BillItemCreate, BillItem,

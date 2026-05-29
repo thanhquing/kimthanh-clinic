@@ -1,7 +1,7 @@
 import logging
 from typing import List, Optional
 from datetime import datetime, timedelta, date
-from fastapi import APIRouter, Depends, Request, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, func
 from backend import models, schemas
@@ -12,6 +12,8 @@ from backend.core import responses as R
 from backend.exceptions import AppError
 from backend import audit
 from backend.core.security import generate_appointment_id
+from backend.core.queue_service import generate_queue_number
+from backend.core.websocket import manager
 from backend.models.appointment import AppointmentStatusEnum
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
@@ -265,6 +267,155 @@ async def get_daily_appointments_report(
         "doctor_breakdown": doctor_counts,
         "appointments": appointments,
     })
+
+
+def _to_checkin_lookup(appt: models.Appointment) -> schemas.AppointmentCheckinLookup:
+    """Map an Appointment ORM row to the compact check-in payload (with patient + doctor)."""
+    patient_full = f"{appt.patient.last_name} {appt.patient.first_name}".strip() if appt.patient else ""
+    doctor_full = f"BS. {appt.doctor.last_name} {appt.doctor.first_name}".strip() if appt.doctor else ""
+    return schemas.AppointmentCheckinLookup(
+        id=appt.id,
+        appointment_id=appt.appointment_id,
+        scheduled_datetime=appt.scheduled_datetime,
+        status=appt.status,
+        queue_number=appt.queue_number,
+        queue_type=appt.queue_type,
+        is_paid=bool(appt.is_paid),
+        check_in_time=appt.check_in_time,
+        reason=appt.reason,
+        patient_id=appt.patient_id,
+        patient_code=appt.patient.patient_id if appt.patient else "",
+        patient_name=patient_full,
+        patient_phone=appt.patient.phone if appt.patient else None,
+        doctor_id=appt.doctor_id,
+        doctor_name=doctor_full,
+        doctor_specialization=appt.doctor.specialization if appt.doctor else None,
+    )
+
+
+@router.get(
+    "/lookup",
+    response_model=schemas.StandardResponse[List[schemas.AppointmentCheckinLookup]],
+)
+async def lookup_appointments(
+    q: str = Query(..., min_length=3, max_length=50, description="Phone, appointment code, queue number, or patient code"),
+    current_user: models.User = Depends(auth.require_staff),
+    db: Session = Depends(database.get_db),
+):
+    """Search today's appointments by phone, appointment code, queue number, or patient code.
+
+    Used by the reception check-in screen. Matches are limited to today's date so that
+    receptionists can't accidentally check in a future appointment.
+    """
+    today = datetime.now().date()
+    day_start = datetime.combine(today, datetime.min.time())
+    day_end = datetime.combine(today, datetime.max.time())
+    needle = f"%{q.strip()}%"
+
+    rows = (
+        db.query(models.Appointment)
+        .join(models.Patient, models.Appointment.patient_id == models.Patient.id)
+        .filter(
+            models.Appointment.scheduled_datetime >= day_start,
+            models.Appointment.scheduled_datetime <= day_end,
+            or_(
+                models.Patient.phone.ilike(needle),
+                models.Patient.patient_id.ilike(needle),
+                models.Appointment.appointment_id.ilike(needle),
+                models.Appointment.queue_number.ilike(needle),
+            ),
+        )
+        .order_by(models.Appointment.scheduled_datetime)
+        .limit(20)
+        .all()
+    )
+
+    return R.ok([_to_checkin_lookup(a) for a in rows])
+
+
+@router.get(
+    "/today",
+    response_model=schemas.StandardResponse[List[schemas.AppointmentCheckinLookup]],
+)
+async def list_today_appointments(
+    current_user: models.User = Depends(auth.require_staff),
+    db: Session = Depends(database.get_db),
+):
+    """Return all appointments scheduled for today, joined with patient + doctor for the check-in screen."""
+    today = datetime.now().date()
+    day_start = datetime.combine(today, datetime.min.time())
+    day_end = datetime.combine(today, datetime.max.time())
+
+    rows = (
+        db.query(models.Appointment)
+        .filter(
+            models.Appointment.scheduled_datetime >= day_start,
+            models.Appointment.scheduled_datetime <= day_end,
+        )
+        .order_by(models.Appointment.scheduled_datetime)
+        .all()
+    )
+
+    return R.ok([_to_checkin_lookup(a) for a in rows])
+
+
+@router.post(
+    "/{appointment_id}/check-in",
+    response_model=schemas.StandardResponse[schemas.AppointmentCheckinLookup],
+)
+async def check_in_appointment(
+    appointment_id: int,
+    background_tasks: BackgroundTasks,
+    current_user: models.User = Depends(auth.require_staff),
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+):
+    """Mark an appointment as checked in.
+
+    Sets ``check_in_time`` to now and assigns a queue number if missing. The combination
+    ``status == SCHEDULED`` + ``check_in_time IS NOT NULL`` is what ``/admin/queue/room-display``
+    treats as a waiting patient, so no separate queue table is needed.
+    """
+    appointment = db.query(models.Appointment).filter(models.Appointment.id == appointment_id).first()
+    if not appointment:
+        return R.empty()
+
+    if appointment.status in (
+        AppointmentStatusEnum.COMPLETED,
+        AppointmentStatusEnum.CANCELLED,
+        AppointmentStatusEnum.NO_SHOW,
+    ):
+        raise AppError(E.VALIDATION, "Không thể check-in lịch hẹn đã kết thúc hoặc đã huỷ")
+
+    if appointment.check_in_time is not None:
+        # Idempotent — already checked in; just return current state.
+        return R.ok(_to_checkin_lookup(appointment))
+
+    now = datetime.now()
+    old_status = appointment.status.value
+    appointment.check_in_time = now
+    if not appointment.queue_number:
+        appointment.queue_number = generate_queue_number(db)
+    # Reception flow always lands a patient back in the waiting queue (status=SCHEDULED + check_in_time)
+    if appointment.status == AppointmentStatusEnum.CONFIRMED:
+        appointment.status = AppointmentStatusEnum.SCHEDULED
+
+    db.commit()
+    db.refresh(appointment)
+
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "appointments", appointment.id,
+            {"status": old_status, "check_in_time": None},
+            {"status": appointment.status.value, "check_in_time": now.isoformat(), "queue_number": appointment.queue_number},
+            request,
+        )
+    except Exception as exc:
+        logger.error("Audit logging failed for appointments check-in: %s", exc)
+
+    background_tasks.add_task(manager.broadcast_queue_update, appointment.doctor_id)
+
+    return R.ok(_to_checkin_lookup(appointment))
 
 
 @router.get("/{appointment_id}", response_model=schemas.StandardResponse[schemas.Appointment])
