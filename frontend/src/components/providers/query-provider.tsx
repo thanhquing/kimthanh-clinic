@@ -4,17 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import axios from 'axios'
-
-function extractErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data?.detail
-    if (typeof detail === 'string') return detail
-    if (Array.isArray(detail) && detail[0]?.msg) return String(detail[0].msg)
-    return error.message
-  }
-  return error instanceof Error ? error.message : 'Unexpected error'
-}
+import { getApiErrorMessage } from '@/lib/api-error'
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -31,7 +21,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
           mutations: {
             retry: 0,
             onError: (error) => {
-              toast.error(extractErrorMessage(error))
+              toast.error(getApiErrorMessage(error))
             },
           },
         },

@@ -99,6 +99,14 @@ class Settings(BaseSettings):
     TURNSTILE_SECRET_KEY: str = "1x0000000000000000000000000000000AA"
     TURNSTILE_ENABLED: bool = False  # Set True in production
     
+    # VietQR / bank-transfer config — used for pre-pay booking intents
+    # Admin sets these in Settings > Clinic (TASK-UI-19); until then, override via .env
+    VIETQR_BANK_ID: str = "MB"
+    VIETQR_ACCOUNT_NUMBER: str = "1902888888888"
+    VIETQR_ACCOUNT_NAME: str = "PHONG KHAM DA KHOA KIM THANH"
+    # How long (hours) a pending payment intent stays valid before auto-expiring
+    PAYMENT_INTENT_EXPIRY_HOURS: int = 1
+
     # Payment Processing
     STRIPE_SECRET_KEY: Optional[str] = None
     STRIPE_WEBHOOK_SECRET: Optional[str] = None

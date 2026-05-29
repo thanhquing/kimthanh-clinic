@@ -3,22 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import BookingSuccess from '@/components/booking/BookingSuccess'
-
-type BookingResult = {
-  success: boolean
-  booking_id: string
-  queue_number: string
-  queue_type: string
-  doctor_name: string
-  scheduled_datetime: string
-  consultation_fee: number
-  is_paid: boolean
-  qr_code_base64: string
-}
+import type { PublicBookingResponse } from '@/types'
 
 export default function BookingSuccessPage() {
   const router = useRouter()
-  const [result, setResult] = useState<BookingResult | null>(null)
+  const [result, setResult] = useState<PublicBookingResponse | null>(null)
 
   useEffect(() => {
     const raw = sessionStorage.getItem('bookingResult')
@@ -40,9 +29,5 @@ export default function BookingSuccessPage() {
 
   if (!result) return null
 
-  return (
-    <div className="px-5 py-6">
-      <BookingSuccess result={result} onReset={handleReset} />
-    </div>
-  )
+  return <BookingSuccess result={result} onReset={handleReset} />
 }

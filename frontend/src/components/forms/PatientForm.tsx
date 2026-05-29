@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Patient, PatientCreate, PatientUpdate } from '@/types/api';
 import { useLanguage } from '@/hooks/use-language';
 
@@ -290,26 +291,26 @@ export default function PatientForm({ onPatientAdded, onCancel, patient }: Patie
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="allergies" className="text-sm font-semibold text-gray-700">{t('patients.allergies')}</label>
-          <textarea
+          <Textarea
             id="allergies"
+            label={t('patients.allergies')}
             name="allergies"
             value={form.allergies}
             onChange={handleChange}
             placeholder="e.g. Penicillin, Latex"
-            className="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent h-20"
+            rows={3}
           />
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="medical_history" className="text-sm font-semibold text-gray-700">{t('patients.medicalHistory')}</label>
-          <textarea
+          <Textarea
             id="medical_history"
+            label={t('patients.medicalHistory')}
             name="medical_history"
             value={form.medical_history}
             onChange={handleChange}
             placeholder="e.g. Previous surgeries, chronic conditions"
-            className="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent h-20"
+            rows={3}
           />
         </div>
 

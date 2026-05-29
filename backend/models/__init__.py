@@ -2,7 +2,7 @@ from .user import User, UserSession, AuditLog, PasswordResetToken
 from .patient import Patient, PatientDocument
 from .doctor import Doctor
 from .appointment import Appointment, AppointmentStatusEnum
-from .billing import Bill, BillItem, Payment, InsuranceClaim, PaymentStatusEnum
+from .billing import Bill, BillItem, Payment, InsuranceClaim, PaymentStatusEnum, PaymentIntent, PaymentIntentStatusEnum
 from .medical_record import MedicalRecord
 from .lead import Lead
 from backend.core.database import Base
@@ -29,6 +29,8 @@ __all__ = [
     "BillItem",
     "Payment",
     "InsuranceClaim",
+    "PaymentIntent",
+    "PaymentIntentStatusEnum",
     
     # Medical Record models
     "MedicalRecord",

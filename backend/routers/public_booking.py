@@ -2,17 +2,20 @@
 Public Booking Router - API đặt lịch khám công khai (không cần đăng nhập).
 
 Endpoints:
-- GET  /public/specializations    : Danh sách chuyên khoa
-- GET  /public/doctors            : Danh sách bác sĩ (lọc theo chuyên khoa)
-- GET  /public/slots              : Khung giờ trống
-- POST /public/patient-lookup     : Tra cứu bệnh nhân cũ
-- POST /public/booking/create     : Đặt lịch khám mới
+- GET  /public/specializations          : Danh sách chuyên khoa
+- GET  /public/doctors                  : Danh sách bác sĩ (lọc theo chuyên khoa)
+- GET  /public/slots                    : Khung giờ trống
+- POST /public/patient-lookup           : Tra cứu bệnh nhân cũ
+- POST /public/booking/create           : Đặt lịch khám mới
+- GET  /public/payments/intent/{id}     : Trạng thái payment intent (polling)
 """
 from typing import List, Optional
 from datetime import datetime, timedelta, date, time
-from fastapi import APIRouter, Depends, Query, Request
+import secrets
+from fastapi import APIRouter, Depends, Query, Request, Path
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
+from urllib.parse import quote
 
 from backend import models
 from backend.core.database import get_db
@@ -22,6 +25,7 @@ from backend.exceptions import AppError
 from backend.core.security import generate_appointment_id, generate_patient_id
 from backend.core.queue_service import generate_queue_number, generate_booking_qr
 from backend.models.appointment import AppointmentStatusEnum
+from backend.models.billing import PaymentIntent, PaymentIntentStatusEnum
 from backend.models.patient import GenderEnum
 from backend.schemas.common import StandardResponse
 from backend.schemas.public_booking import (
@@ -32,10 +36,53 @@ from backend.schemas.public_booking import (
     AvailableSlotsResponse,
     PublicBookingCreate,
     PublicBookingResponse,
+    PaymentIntentResponse,
 )
 from backend.schemas.lead import LeadCreate, LeadResponse
-from backend.core.rate_limiter import check_booking_rate_limit
+from backend.core.rate_limiter import (
+    check_booking_rate_limit,
+    check_lookup_rate_limit,
+    check_intent_poll_rate_limit,
+    check_leads_rate_limit,
+)
 from backend.core.turnstile import check_turnstile
+from backend.core.config import settings
+
+
+def _generate_intent_id() -> str:
+    return "PI-" + secrets.token_hex(6).upper()
+
+
+def _build_vietqr_url(bank_id: str, account_number: str, amount: float, memo: str, account_name: str) -> str:
+    return (
+        f"https://img.vietqr.io/image/{bank_id}-{account_number}-print.png"
+        f"?amount={int(amount)}"
+        f"&addInfo={quote(memo)}"
+        f"&accountName={quote(account_name)}"
+    )
+
+
+def _intent_to_response(intent: PaymentIntent) -> PaymentIntentResponse:
+    return PaymentIntentResponse(
+        intent_id=intent.intent_id,
+        appointment_id=intent.appointment_id,
+        amount=intent.amount,
+        bank_id=intent.bank_id,
+        account_number=intent.account_number,
+        account_name=intent.account_name,
+        memo=intent.memo,
+        status=intent.status.value,
+        vietqr_url=_build_vietqr_url(
+            intent.bank_id, intent.account_number,
+            intent.amount, intent.memo, intent.account_name,
+        ),
+        expires_at=intent.expires_at,
+    )
+
+
+def _get_bank_config() -> tuple[str, str, str]:
+    """Read bank config from settings (will later read from clinic_settings DB row)."""
+    return settings.VIETQR_BANK_ID, settings.VIETQR_ACCOUNT_NUMBER, settings.VIETQR_ACCOUNT_NAME
 
 router = APIRouter(prefix="/public", tags=["Public Booking"])
 
@@ -143,6 +190,7 @@ async def get_available_slots(
 async def patient_lookup(
     payload: PatientLookupRequest,
     db: Session = Depends(get_db),
+    _rl: None = Depends(check_lookup_rate_limit),
 ):
     """Tra cứu bệnh nhân cũ theo số điện thoại."""
     patient = db.query(models.Patient).filter(models.Patient.phone == payload.phone).first()
@@ -213,8 +261,10 @@ async def create_booking(
     if conflict:
         raise AppError(E.APPOINTMENT_CONFLICT, "Khung giờ này đã được đặt. Vui lòng chọn khung giờ khác.")
 
-    queue_type = "PRIORITY" if booking.payment_method == "ONLINE" else "NORMAL"
-    is_paid = booking.payment_method == "ONLINE"
+    is_online = booking.payment_method == "ONLINE"
+    queue_type = "PRIORITY" if is_online else "NORMAL"
+    # ONLINE bookings start unpaid — confirmed after VietQR transfer is detected
+    is_paid = False
     queue_number = generate_queue_number(db)
     appointment_id = generate_appointment_id()
 
@@ -234,6 +284,28 @@ async def create_booking(
     )
 
     db.add(db_appointment)
+    db.flush()  # get id without committing yet
+
+    payment_intent = None
+    if is_online:
+        fee = doctor.consultation_fee or 0.0
+        bank_id, account_number, account_name = _get_bank_config()
+        intent_id = _generate_intent_id()
+        db_intent = PaymentIntent(
+            intent_id=intent_id,
+            appointment_id=appointment_id,
+            amount=fee,
+            bank_id=bank_id,
+            account_number=account_number,
+            account_name=account_name,
+            memo=appointment_id,
+            status=PaymentIntentStatusEnum.PENDING,
+            expires_at=datetime.utcnow() + timedelta(hours=settings.PAYMENT_INTENT_EXPIRY_HOURS),
+        )
+        db.add(db_intent)
+        db.flush()
+        payment_intent = _intent_to_response(db_intent)
+
     db.commit()
     db.refresh(db_appointment)
 
@@ -249,11 +321,40 @@ async def create_booking(
         consultation_fee=doctor.consultation_fee or 0.0,
         is_paid=is_paid,
         qr_code_base64=qr_code,
+        payment_intent=payment_intent,
     ))
 
 
+@router.get(
+    "/payments/intent/{intent_id}",
+    response_model=StandardResponse[PaymentIntentResponse],
+)
+async def get_payment_intent(
+    intent_id: str = Path(...),
+    db: Session = Depends(get_db),
+    _rl: None = Depends(check_intent_poll_rate_limit),
+):
+    """Lấy trạng thái payment intent — FE dùng để polling sau khi tạo lịch ONLINE."""
+    intent = db.query(PaymentIntent).filter(PaymentIntent.intent_id == intent_id).first()
+    if not intent:
+        raise AppError(E.NOT_FOUND, "Không tìm thấy payment intent")
+
+    # Auto-expire if past expiry
+    if intent.status == PaymentIntentStatusEnum.PENDING and datetime.utcnow() > intent.expires_at:
+        intent.status = PaymentIntentStatusEnum.EXPIRED
+        db.commit()
+        db.refresh(intent)
+
+    return R.ok(_intent_to_response(intent))
+
+
 @router.post("/leads", response_model=StandardResponse[LeadResponse], status_code=201)
-async def create_lead(payload: LeadCreate, db: Session = Depends(get_db)):
+async def create_lead(
+    payload: LeadCreate,
+    db: Session = Depends(get_db),
+    _rl: None = Depends(check_leads_rate_limit),
+    _ts: None = Depends(check_turnstile),
+):
     """Ghi nhận thông tin liên hệ từ form trên trang landing."""
     lead = models.Lead(
         name=payload.name.strip(),

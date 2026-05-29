@@ -176,8 +176,26 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 # Login: 5 attempts / IP / minute — strict brute-force protection
 _login_limiter = _make_limiter(requests_per_window=5, window_seconds=60, prefix="login")
 
-# Public booking: 10 submissions / IP / minute
+# Public booking create: 10 submissions / IP / minute
 _booking_limiter = _make_limiter(requests_per_window=10, window_seconds=60, prefix="booking")
+
+# Patient phone lookup: 20 / IP / minute — prevent phone enumeration
+_lookup_limiter = _make_limiter(requests_per_window=20, window_seconds=60, prefix="lookup")
+
+# Payment intent poll: 60 / IP / minute (12 active polls × 5s = 60/min headroom)
+_intent_poll_limiter = _make_limiter(requests_per_window=60, window_seconds=60, prefix="intent_poll")
+
+# Leads / contact form: 5 / IP / 10 minutes — prevent spam
+_leads_limiter = _make_limiter(requests_per_window=5, window_seconds=600, prefix="leads")
+
+
+def _raise_429(message: str) -> None:
+    from fastapi import HTTPException
+    raise HTTPException(
+        status_code=429,
+        detail={"error_code": "RATE_LIMIT_EXCEEDED", "message": message},
+        headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
+    )
 
 
 def check_login_rate_limit(request: Request) -> None:
@@ -185,15 +203,7 @@ def check_login_rate_limit(request: Request) -> None:
     client_ip = request.client.host if request.client else "unknown"
     allowed, _ = _login_limiter.is_allowed(client_ip)
     if not allowed:
-        from fastapi import HTTPException
-        raise HTTPException(
-            status_code=429,
-            detail={
-                "error_code": "RATE_LIMIT_EXCEEDED",
-                "message": "Quá nhiều lần đăng nhập. Vui lòng thử lại sau 1 phút.",
-            },
-            headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
-        )
+        _raise_429("Quá nhiều lần đăng nhập. Vui lòng thử lại sau 1 phút.")
 
 
 def check_booking_rate_limit(request: Request) -> None:
@@ -201,12 +211,28 @@ def check_booking_rate_limit(request: Request) -> None:
     client_ip = request.client.host if request.client else "unknown"
     allowed, _ = _booking_limiter.is_allowed(client_ip)
     if not allowed:
-        from fastapi import HTTPException
-        raise HTTPException(
-            status_code=429,
-            detail={
-                "error_code": "RATE_LIMIT_EXCEEDED",
-                "message": "Quá nhiều yêu cầu đặt lịch. Vui lòng thử lại sau 1 phút.",
-            },
-            headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
-        )
+        _raise_429("Quá nhiều yêu cầu đặt lịch. Vui lòng thử lại sau 1 phút.")
+
+
+def check_lookup_rate_limit(request: Request) -> None:
+    """FastAPI dependency — rate limit phone lookup (20/min/IP, prevents phone enumeration)."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = _lookup_limiter.is_allowed(client_ip)
+    if not allowed:
+        _raise_429("Quá nhiều yêu cầu tra cứu. Vui lòng thử lại sau 1 phút.")
+
+
+def check_intent_poll_rate_limit(request: Request) -> None:
+    """FastAPI dependency — rate limit payment intent polling (60/min/IP)."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = _intent_poll_limiter.is_allowed(client_ip)
+    if not allowed:
+        _raise_429("Quá nhiều yêu cầu kiểm tra thanh toán. Vui lòng thử lại sau.")
+
+
+def check_leads_rate_limit(request: Request) -> None:
+    """FastAPI dependency — rate limit contact form submissions (5/10min/IP)."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = _leads_limiter.is_allowed(client_ip)
+    if not allowed:
+        _raise_429("Quá nhiều yêu cầu gửi form. Vui lòng thử lại sau.")

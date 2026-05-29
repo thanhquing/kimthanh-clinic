@@ -6,6 +6,23 @@ from typing import Optional
 from pydantic import BaseModel
 
 
+class PaymentIntentResponse(BaseModel):
+    """Thông tin payment intent VietQR trả về cho FE."""
+    intent_id: str
+    appointment_id: str
+    amount: float
+    bank_id: str
+    account_number: str
+    account_name: str
+    memo: str
+    status: str          # pending | paid | expired | cancelled
+    vietqr_url: str      # img.vietqr.io deep-link
+    expires_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class PatientLookupRequest(BaseModel):
     """Yêu cầu tra cứu bệnh nhân theo SĐT."""
     phone: str  # SĐT để tra cứu bệnh nhân cũ
@@ -79,3 +96,4 @@ class PublicBookingResponse(BaseModel):
     consultation_fee: float
     is_paid: bool
     qr_code_base64: str
+    payment_intent: Optional[PaymentIntentResponse] = None

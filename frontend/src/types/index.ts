@@ -50,8 +50,35 @@ export type GenderEnum = components['schemas']['GenderEnum']
 
 // ── Public booking ───────────────────────────────────────────────────────────
 export type PublicBookingCreate = components['schemas']['PublicBookingCreate']
-export type PublicBookingResponse = components['schemas']['PublicBookingResponse']
 export type PublicDoctorResponse = components['schemas']['PublicDoctorResponse']
+
+// PaymentIntentResponse is not yet in schema.d.ts (schema regeneration pending)
+export interface PaymentIntentResponse {
+  intent_id: string
+  appointment_id: string
+  amount: number
+  bank_id: string
+  account_number: string
+  account_name: string
+  memo: string
+  status: 'pending' | 'paid' | 'expired' | 'cancelled'
+  vietqr_url: string
+  expires_at: string
+}
+
+// Override PublicBookingResponse to include payment_intent
+export interface PublicBookingResponse {
+  success: boolean
+  booking_id: string
+  queue_number: string
+  queue_type: string
+  doctor_name: string
+  scheduled_datetime: string
+  consultation_fee: number
+  is_paid: boolean
+  qr_code_base64: string
+  payment_intent?: PaymentIntentResponse | null
+}
 export type TimeSlot = components['schemas']['TimeSlot']
 export type AvailableSlotsResponse = components['schemas']['AvailableSlotsResponse']
 export type PatientLookupRequest = components['schemas']['PatientLookupRequest']

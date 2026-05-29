@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Patient, Doctor, Appointment, AppointmentCreate, AppointmentUpdate } from '@/types/api';
 import { useLanguage } from '@/hooks/use-language';
 
@@ -145,13 +146,13 @@ export default function AppointmentForm({ onAppointmentAdded, onCancel, patients
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="font-bold text-emerald-700 text-lg">{t('appointments.notes')}</label>
-          <textarea
+          <Textarea
+            label={t('appointments.notes')}
             name="notes"
             value={form.notes}
             onChange={handleChange}
             placeholder={t('appointments.notesPlaceholder')}
-            className="p-2 border border-gray-300 rounded h-20"
+            rows={3}
           />
         </div>
 

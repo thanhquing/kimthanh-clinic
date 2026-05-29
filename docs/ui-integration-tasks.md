@@ -38,7 +38,7 @@
 |----|------|---------------|--------|----------|
 | TASK-UI-01 | `landing.html` | `/` (public) | 🟢 DONE | P1 |
 | TASK-UI-02 | `login.html` | `/auth/login` | 🟢 DONE | P3 |
-| TASK-UI-03 | `booking.html` | `/booking` | 🟡 PARTIAL | P2 |
+| TASK-UI-03 | `booking.html` | `/booking` | 🟢 DONE | P2 |
 | TASK-UI-04 | `booking-success.html` | `/booking/success` | 🟡 PARTIAL | P2 |
 | TASK-UI-05 | `display.html` | `/display/[doctorId]` | 🟡 PARTIAL | P3 |
 | TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟡 PARTIAL | P3 |
@@ -89,19 +89,22 @@
 
 ---
 
-### TASK-UI-03 — Booking wizard [🟡 PARTIAL]
+### TASK-UI-03 — Booking wizard [🟢 DONE]
 - **Mock**: `booking.html` (mobile-first 4-step wizard)
 - **Route**: `/booking`
 - **UI scope**: 4 bước: thông tin BN (phone lookup) → chọn chuyên khoa+BS → chọn ngày+slot → review + thanh toán (VietQR pre-pay ưu tiên / tại quầy).
-- **API/DB scope**: `GET /public/specializations`, `GET /public/doctors`, `GET /public/slots`, `POST /public/patient-lookup`, `POST /public/booking/create` (đã có). `POST /public/payments/intent` cho VietQR pre-pay (chưa có).
+- **API/DB scope**: `GET /public/specializations`, `GET /public/doctors`, `GET /public/slots`, `POST /public/patient-lookup`, `POST /public/booking/create` (đã có). `GET /public/payments/intent/{id}` cho polling VietQR.
 - **Done**:
   - [x] FE: layout `/booking/layout.tsx` — `max-w-[480px]` container, white bg, shadow.
   - [x] FE: sticky header (logo + "Bước N/4" + 3px progress bar) + sticky footer nav trong `BookingWizard`.
   - [x] FE: redirect sang `/booking/success` qua `sessionStorage` sau khi tạo lịch thành công.
   - [x] FE: `/booking/success/page.tsx` — đọc `sessionStorage`, render `BookingSuccess`, clear on reset.
-- **Pending**:
-  - [ ] BE: `POST /public/payments/intent` + table `payment_intents` (gateway VietQR sandbox).
-  - [ ] FE: wire option "Thanh toán trước qua VietQR" → payment intent + redirect / inline QR.
+  - [x] BE: model `PaymentIntent`, table `payment_intents`, migration `a1b2c3d4e5f6`.
+  - [x] BE: ONLINE booking tạo appointment `is_paid=False` + auto-create PaymentIntent, trả về trong response.
+  - [x] BE: `GET /public/payments/intent/{intent_id}` — polling endpoint, auto-expire khi quá hạn.
+  - [x] FE: `BookingSuccess` rewrite theo mock, hiển thị VietQR card inline, polling intent mỗi 5s.
+  - [x] FE: Cloudflare Turnstile trên bước 4 (StepConfirmation).
+- **Note**: Admin config số TK + số tiền → xem TASK-UI-19 (Settings/Clinic). VietQR bank details hiện hardcode trong `public_booking.py`; khi TASK-UI-19 xong sẽ đọc từ `clinic_settings`.
 
 ---
 
@@ -320,6 +323,7 @@
   - [ ] BE: SMS/Zalo/Email adapter (provider-agnostic interface).
   - [ ] FE: tách `/dashboard/system` thành 5 sub-routes hoặc tabs.
   - [ ] FE: working hours editor 7 ngày; mask API key; sticky sidebar nav.
+  - [ ] FE+BE: **Clinic > VietQR** — admin nhập `bank_id`, `account_number`, `account_name` lưu vào `clinic_settings`; `public_booking.py::_get_bank_config()` đọc từ DB thay vì `settings.*`.
 
 ---
 

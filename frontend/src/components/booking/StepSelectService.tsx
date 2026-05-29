@@ -5,6 +5,7 @@ import {
   Stethoscope, Baby, Heart, Brain, Bone, Eye, Ear,
   Activity, Pill, Syringe, ShieldCheck, Zap,
 } from 'lucide-react'
+import { Textarea } from '@/components/ui/textarea'
 import { useSpecializations, usePublicDoctors } from '@/hooks/use-booking'
 import type { BookingFormData } from './BookingWizard'
 
@@ -171,18 +172,14 @@ export default function StepSelectService() {
       )}
 
       {/* Symptoms */}
-      <label className="block">
-        <span className="text-sm font-medium text-slate-700">Triệu chứng *</span>
-        <textarea
-          id="symptoms-input"
-          rows={3}
-          placeholder="Mô tả ngắn triệu chứng hoặc lý do khám"
-          className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150 resize-none"
-          style={{ minHeight: '80px' }}
-          {...register('symptoms')}
-        />
-        {errors.symptoms && <p className="mt-1 text-sm text-red-500">{errors.symptoms.message}</p>}
-      </label>
+      <Textarea
+        id="symptoms-input"
+        label="Triệu chứng *"
+        rows={3}
+        placeholder="Mô tả ngắn triệu chứng hoặc lý do khám"
+        error={errors.symptoms?.message}
+        {...register('symptoms')}
+      />
     </div>
   )
 }

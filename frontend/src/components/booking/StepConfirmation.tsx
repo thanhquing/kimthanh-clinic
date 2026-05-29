@@ -9,7 +9,11 @@ interface StepConfirmationProps {
   onSubmit: (paymentMethod: 'ONLINE' | 'AT_CLINIC') => void
   isSubmitting: boolean
   turnstileToken: string | null
-  onTurnstileToken: (token: string) => void
+  turnstileWidgetProps: {
+    onSuccess: (token: string) => void
+    onExpire: () => void
+    onError: () => void
+  }
 }
 
 function formatVND(amount: number) {
@@ -22,7 +26,7 @@ function formatDateDisplay(dateStr: string): string {
   return `${d}/${m}/${y}`
 }
 
-export default function StepConfirmation({ onSubmit, isSubmitting, turnstileToken, onTurnstileToken }: StepConfirmationProps) {
+export default function StepConfirmation({ onSubmit, isSubmitting, turnstileToken, turnstileWidgetProps }: StepConfirmationProps) {
   const { watch } = useFormContext<BookingFormData>()
   const values = watch()
 
@@ -76,10 +80,7 @@ export default function StepConfirmation({ onSubmit, isSubmitting, turnstileToke
       </div>
 
       {/* Turnstile verification */}
-      <TurnstileWidget
-        onSuccess={onTurnstileToken}
-        onExpire={() => onTurnstileToken('')}
-        onError={() => onTurnstileToken('')}
+      <TurnstileWidget {...turnstileWidgetProps}
       />
 
       {/* Payment buttons */}

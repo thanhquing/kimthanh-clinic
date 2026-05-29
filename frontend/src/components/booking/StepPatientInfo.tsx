@@ -3,7 +3,9 @@
 import { useFormContext } from 'react-hook-form'
 import { Search, UserCheck } from 'lucide-react'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { Textarea } from '@/components/ui/textarea'
 import { useLookupPatient } from '@/hooks/use-booking'
+
 import type { BookingFormData } from './BookingWizard'
 
 const inputCls = 'w-full border border-slate-300 rounded-lg px-3 py-3 text-sm bg-white text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150'
@@ -132,18 +134,14 @@ export default function StepPatientInfo() {
       </div>
 
       {/* Address */}
-      <label className="block">
-        <span className={labelCls}>Địa chỉ *</span>
-        <textarea
-          id="patient-address-input"
-          rows={2}
-          placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
-          className={`${inputCls} resize-none`}
-          style={{ minHeight: '80px' }}
-          {...register('patientAddress')}
-        />
-        {errors.patientAddress && <p className="mt-1 text-sm text-red-500">{errors.patientAddress.message}</p>}
-      </label>
+      <Textarea
+        id="patient-address-input"
+        label="Địa chỉ *"
+        rows={2}
+        placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
+        error={errors.patientAddress?.message}
+        {...register('patientAddress')}
+      />
     </div>
   )
 }

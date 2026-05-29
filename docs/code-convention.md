@@ -332,6 +332,61 @@ except Exception:
 | Secrets not in query strings | ✅ Enforced |
 | HSTS in production | ✅ Implemented |
 
+### 2.16 Request Protection Rules
+
+Every endpoint and form must be classified against three independent layers. Missing any layer is a bug, not a TODO.
+
+#### Layers
+
+| Layer | Mechanism | Where configured |
+|---|---|---|
+| **Global rate limit** | `RateLimitMiddleware` (100 req/min/IP) | `main.py` — applies to all routes automatically |
+| **Per-endpoint rate limit** | `check_*_rate_limit` FastAPI `Depends` | `backend/core/rate_limiter.py` + wired in each router |
+| **Bot / human verification** | Cloudflare Turnstile `check_turnstile` FastAPI `Depends` | `backend/core/turnstile.py` + wired in each router |
+
+The global middleware covers everything. Per-endpoint RL and Turnstile must be added **manually** per the table below.
+
+#### Protection matrix — current rules
+
+| Endpoint | Per-endpoint RL | Turnstile | Limiter constant | Notes |
+|---|---|---|---|---|
+| `POST /auth/login` | ✅ 5/min/IP | ✅ | `_login_limiter` | Brute-force protection |
+| `POST /public/booking/create` | ✅ 10/min/IP | ✅ | `_booking_limiter` | Primary write endpoint |
+| `POST /public/patient-lookup` | ✅ 20/min/IP | ❌ | `_lookup_limiter` | Prevent phone enumeration |
+| `GET /public/payments/intent/{id}` | ✅ 60/min/IP | ❌ | `_intent_poll_limiter` | FE polling, GET so no Turnstile |
+| `POST /public/leads` | ✅ 5/10min/IP | ✅ | `_leads_limiter` | Contact/spam form |
+| `GET /public/specializations` | global only | ❌ | — | Read-only catalog, low risk |
+| `GET /public/doctors` | global only | ❌ | — | Read-only catalog, low risk |
+| `GET /public/slots` | global only | ❌ | — | Read-only, changes with bookings |
+
+#### Rules for new endpoints / forms
+
+**Backend — when to add per-endpoint RL:**
+- Any `POST`/`PUT`/`DELETE` on a public (unauthenticated) route → **required**.
+- Any endpoint that queries PII by user-supplied input (phone, email, ID) → **required**.
+- Polling / read endpoints that clients call in a loop → **required** (set limit ≥ expected call rate × 2).
+- `GET` read-only catalog data (no PII, no write) → global middleware is sufficient.
+
+**Backend — when to add Turnstile:**
+- Any public `POST` that **creates data or triggers a side-effect** (booking, lead, password reset) → **required**.
+- Polling / read-only `GET` → **never** (Turnstile is invisible widget, not suitable for polling).
+- Authenticated endpoints (dashboard) → **never** (user already proved identity via JWT).
+
+**Frontend — rules matching backend:**
+- Every form that hits a Turnstile-protected endpoint MUST render `<TurnstileWidget>` and disable its submit button until `turnstileToken !== null`.
+- Reset `turnstileToken` to `null` on every submit error (forces re-verification).
+- Polling hooks (`useEffect` + `setInterval`) must check a terminal condition and clear the interval: `if status !== 'pending' → clearInterval`.
+
+#### Adding a new limiter — checklist
+
+1. Add `_<name>_limiter = _make_limiter(N, window_seconds, "<prefix>")` in `rate_limiter.py`.
+2. Add `def check_<name>_rate_limit(request: Request) -> None` using `_raise_429(msg)`.
+3. Wire `_rl: None = Depends(check_<name>_rate_limit)` into the router endpoint.
+4. Add a row to the **Protection matrix** table above.
+5. If the endpoint is also Turnstile-protected, wire `_ts: None = Depends(check_turnstile)` and add `<TurnstileWidget>` in the corresponding FE form.
+
+---
+
 ### 2.14 Async Usage
 
 - All router endpoints are declared `async def` for consistency.

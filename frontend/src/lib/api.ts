@@ -41,6 +41,7 @@ import type {
   QueuePatientBase,
   LeadResponse,
   AppointmentStatusEnum,
+  PaymentIntentResponse,
 } from '@/types'
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
@@ -357,11 +358,19 @@ export const bookingAPI = {
       .post<PublicBookingResponse>('/public/booking/create', data, { headers })
       .then((res) => res.data as PublicBookingResponse)
   },
+
+  getPaymentIntent: (intentId: string): Promise<PaymentIntentResponse> =>
+    publicClient
+      .get<PaymentIntentResponse>(`/public/payments/intent/${intentId}`)
+      .then((res) => res.data as PaymentIntentResponse),
 }
 
 export const leadsAPI = {
-  create: (data: LeadCreate): Promise<LeadResponse> =>
-    publicClient
-      .post<LeadResponse>('/public/leads', data)
-      .then((res) => res.data as LeadResponse),
+  create: (data: LeadCreate, turnstileToken?: string): Promise<LeadResponse> => {
+    const headers: Record<string, string> = {}
+    if (turnstileToken) headers['X-Turnstile-Token'] = turnstileToken
+    return publicClient
+      .post<LeadResponse>('/public/leads', data, { headers })
+      .then((res) => res.data as LeadResponse)
+  },
 }

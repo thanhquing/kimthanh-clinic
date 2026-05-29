@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { KimThanhLogo } from '@/components/ui/kimthanh-logo'
 import { useCreateBooking } from '@/hooks/use-booking'
+import { useTurnstile } from '@/hooks/use-turnstile'
 import StepPatientInfo from './StepPatientInfo'
 import StepSelectService from './StepSelectService'
 import StepSelectDateTime from './StepSelectDateTime'
@@ -65,7 +66,7 @@ const slideVariants = {
 export default function BookingWizard() {
   const [currentStep, setCurrentStep] = useState(0)
   const [direction, setDirection] = useState(1)
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const { token: turnstileToken, widgetProps: turnstileProps, reset: resetTurnstile } = useTurnstile()
   const createBooking = useCreateBooking()
   const router = useRouter()
 
@@ -137,10 +138,10 @@ export default function BookingWizard() {
         const isPriority = result.queue_type === 'PRIORITY'
         router.push(`/booking/success?code=${result.booking_id}&priority=${isPriority ? '1' : '0'}`)
       } catch {
-        setTurnstileToken(null) // force re-verify on error
+        resetTurnstile()
       }
     },
-    [methods, trigger, getValues, createBooking, router, turnstileToken]
+    [methods, trigger, getValues, createBooking, router, turnstileToken, resetTurnstile]
   )
 
   return (
@@ -187,7 +188,7 @@ export default function BookingWizard() {
                     onSubmit={handleSubmit}
                     isSubmitting={createBooking.isPending}
                     turnstileToken={turnstileToken}
-                    onTurnstileToken={setTurnstileToken}
+                    turnstileWidgetProps={turnstileProps}
                   />
                 )}
               </motion.div>

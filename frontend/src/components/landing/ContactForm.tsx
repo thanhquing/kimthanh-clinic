@@ -5,8 +5,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
+import { TurnstileWidget } from '@/components/ui/turnstile-widget'
+import { useTurnstile } from '@/hooks/use-turnstile'
 import { leadsAPI } from '@/lib/api'
+import { getApiErrorMessage } from '@/lib/api-error'
 
 const contactSchema = z.object({
   name: z.string().min(1, 'Vui lòng nhập họ và tên'),
@@ -18,6 +22,7 @@ const contactSchema = z.object({
 type ContactFormData = z.infer<typeof contactSchema>
 
 export function ContactForm() {
+  const { token: turnstileToken, widgetProps: turnstileProps, reset: resetTurnstile } = useTurnstile()
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<ContactFormData>({
     resolver: zodResolver(contactSchema),
     defaultValues: { name: '', phone: '', email: '', message: '' },
@@ -25,12 +30,13 @@ export function ContactForm() {
 
   const onSubmit = handleSubmit(async (data) => {
     try {
-      await leadsAPI.create({ ...data, source: 'landing' })
+      await leadsAPI.create({ ...data, source: 'landing' }, turnstileToken ?? undefined)
       toast.success('Cảm ơn bạn! Chúng tôi sẽ liên hệ trong 24h.')
       reset()
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail
-      toast.error(typeof detail === 'string' ? detail : 'Gửi thất bại. Vui lòng thử lại hoặc gọi hotline.')
+      resetTurnstile()
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Gửi thất bại. Vui lòng thử lại hoặc gọi hotline.'))
+      resetTurnstile()
     }
   })
 
@@ -64,22 +70,23 @@ export function ContactForm() {
         />
       </div>
       <div className="mt-4">
-        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-          Quy mô phòng khám / nhu cầu
-        </label>
-        <textarea
+        <Textarea
+          label="Quy mô phòng khám / nhu cầu"
           rows={3}
           placeholder="Phòng khám 2 bác sĩ, cần hệ thống đặt lịch online…"
           disabled={isSubmitting}
-          className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 resize-y placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150"
           {...register('message')}
         />
       </div>
-      <div className="mt-5">
+      <div className="mt-4">
+        <TurnstileWidget {...turnstileProps} />
+      </div>
+      <div className="mt-3">
         <Button
           type="submit"
           variant="primary"
           loading={isSubmitting}
+          disabled={!turnstileToken}
         >
           {isSubmitting ? 'Đang gửi…' : 'Đăng ký nhận tư vấn miễn phí'}
         </Button>

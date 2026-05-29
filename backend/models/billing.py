@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Float, Text, Index, Enum
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Float, Text, Index, Enum, Boolean
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from backend.core.database import Base
@@ -102,4 +102,34 @@ class InsuranceClaim(Base):
     __table_args__ = (
         Index('idx_claim_status', 'status'),
         Index('idx_claim_provider', 'insurance_provider'),
+    )
+
+
+class PaymentIntentStatusEnum(enum.Enum):
+    PENDING = "pending"
+    PAID = "paid"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+
+
+class PaymentIntent(Base):
+    """Tracks pending VietQR bank-transfer payment intents for online pre-pay bookings."""
+    __tablename__ = "payment_intents"
+    id = Column(Integer, primary_key=True, index=True)
+    intent_id = Column(String(30), unique=True, index=True, nullable=False)
+    appointment_id = Column(String(20), nullable=False, index=True)  # APT-xxxx
+    amount = Column(Float, nullable=False)
+    currency = Column(String(3), nullable=False, default="VND")
+    bank_id = Column(String(20), nullable=False, default="MB")
+    account_number = Column(String(30), nullable=False)
+    account_name = Column(String(100), nullable=False)
+    memo = Column(String(100), nullable=False)       # transfer description = appointment_id
+    status = Column(Enum(PaymentIntentStatusEnum), default=PaymentIntentStatusEnum.PENDING, nullable=False)
+    paid_at = Column(DateTime(timezone=True))
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        Index('idx_pi_appointment', 'appointment_id'),
+        Index('idx_pi_status', 'status'),
     ) 

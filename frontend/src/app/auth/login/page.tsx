@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useLanguage } from '@/hooks/use-language';
+import { useTurnstile } from '@/hooks/use-turnstile';
 import { ROUTES } from '@/lib/constants';
 import { authAPI } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -16,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { TextButton } from '@/components/ui/text-button';
 import { KimThanhLogo } from '@/components/ui/kimthanh-logo';
 import { TurnstileWidget } from '@/components/ui/turnstile-widget';
+import { getApiErrorMessage } from '@/lib/api-error';
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
 
@@ -39,7 +41,7 @@ export default function LoginPage() {
   const [showForgot, setShowForgot] = useState(false);
   const [failCount, setFailCount] = useState(0);
   const [cooldown, setCooldown] = useState(0);
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const { token: turnstileToken, widgetProps: turnstileProps, reset: resetTurnstile } = useTurnstile();
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Countdown ticker
@@ -76,22 +78,17 @@ export default function LoginPage() {
     try {
       await login(data.username, data.password, turnstileToken ?? undefined);
       setFailCount(0);
-      setTurnstileToken(null);
+      resetTurnstile();
       toast.success(t('login.welcome'));
       router.replace(ROUTES.DASHBOARD);
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { detail?: unknown } } };
-      const detail = axiosErr.response?.data?.detail;
-      let errorMessage = t('login.failed');
-      if (typeof detail === 'string') errorMessage = detail;
-      else if (Array.isArray(detail)) errorMessage = detail.map((d: { msg?: string }) => d.msg || String(d)).join(', ');
-      toast.error(errorMessage);
+      toast.error(getApiErrorMessage(err, t('login.failed')));
       localStorage.removeItem('access_token');
       localStorage.removeItem('user_data');
       const nextFail = failCount + 1;
       setFailCount(nextFail);
       startCooldown(nextFail);
-      setTurnstileToken(null); // force re-verify on next attempt
+      resetTurnstile();
     }
   });
 
@@ -101,8 +98,8 @@ export default function LoginPage() {
       toast.success(t('login.resetEmailSent'));
       setShowForgot(false);
       forgotForm.reset();
-    } catch {
-      toast.error(t('login.failed'));
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, t('login.failed')));
     }
   });
 
@@ -173,11 +170,7 @@ export default function LoginPage() {
                     {t('login.forgotPassword')}
                   </TextButton>
                 </div>
-                <TurnstileWidget
-                  onSuccess={setTurnstileToken}
-                  onExpire={() => setTurnstileToken(null)}
-                  onError={() => setTurnstileToken(null)}
-                />
+                <TurnstileWidget {...turnstileProps} />
                 <Button
                   type="submit"
                   variant="primary"

@@ -3,7 +3,7 @@
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { bookingAPI } from '@/lib/api'
 import { PublicBookingCreate } from '@/types/api'
-import { AxiosError } from 'axios'
+import { getApiErrorMessage } from '@/lib/api-error'
 import toast from 'react-hot-toast'
 
 export function useSpecializations() {
@@ -49,11 +49,7 @@ export function useCreateBooking() {
       toast.success('Đặt lịch thành công!')
     },
     onError: (error: unknown) => {
-      let message = 'Có lỗi xảy ra. Vui lòng thử lại.'
-      if (error instanceof AxiosError) {
-        message = error.response?.data?.detail || message
-      }
-      toast.error(message)
+      toast.error(getApiErrorMessage(error, 'Có lỗi xảy ra. Vui lòng thử lại.'))
     },
   })
 }
