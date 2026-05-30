@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from backend.routers import (
     patients, doctors, appointments, billing, auth, dashboard,
-    public_booking, queue, medical_records, drugs,
+    public_booking, queue, medical_records, drugs, patient_documents,
 )
 from backend.core.config import settings, _is_dev_key
 from backend.core.error_codes import VALIDATION, AUTH_TOKEN_INVALID, PERM_DENIED, SERVER_ERROR
@@ -233,5 +233,6 @@ app.include_router(public_booking.router)
 app.include_router(queue.router)
 app.include_router(medical_records.router)
 app.include_router(drugs.router)
+app.include_router(patient_documents.router)
 
 

@@ -14,6 +14,9 @@ export const qk = {
     list: (params?: Record<string, unknown>) => ['patients', 'list', params ?? {}] as const,
     detail: (id: string | number) => ['patients', 'detail', String(id)] as const,
     stats: ['patients', 'stats'] as const,
+    appointments: (id: string | number) => ['patients', String(id), 'appointments'] as const,
+    bills: (id: string | number) => ['patients', String(id), 'bills'] as const,
+    documents: (id: string | number) => ['patients', String(id), 'documents'] as const,
   },
   doctors: {
     all: ['doctors'] as const,

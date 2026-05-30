@@ -45,7 +45,7 @@
 | TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🟢 DONE | P1 |
 | TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟢 DONE | P1 |
 | TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟢 DONE | P1 |
-| TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🔴 MISSING | P1 |
+| TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🟢 DONE | P1 |
 | TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟡 PARTIAL | P2 |
 | TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🔴 MISSING | P2 |
 | TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟡 PARTIAL | P1 |
@@ -58,7 +58,7 @@
 | TASK-UI-20 | `print-templates.html` | `/print/*` (hidden routes) | ⚪ N/A | P3 |
 | TASK-UI-21 | `workflow.html` | `/workflow` (docs) | ⚪ N/A | P4 |
 
-> **Quick wins (chỉ thiếu UI, API đã có)**: TASK-UI-10, TASK-UI-12, TASK-UI-18.
+> **Quick wins (chỉ thiếu UI, API đã có)**: TASK-UI-12, TASK-UI-18.
 
 ---
 
@@ -212,18 +212,23 @@
 
 ---
 
-### TASK-UI-10 — Patient detail (360°) [🔴 MISSING]
+### TASK-UI-10 — Patient detail (360°) [🟢 DONE]
+
 - **Mock**: `patient-detail.html`
 - **Route**: `/dashboard/patients/[id]`
 - **UI scope**: Profile header + contact grid + allergy banner + tabs (Timeline / Lịch hẹn / Hồ sơ y tế / Hoá đơn / Tài liệu); timeline list; documents dropzone.
-- **API/DB scope**: `GET /patients/{id}`, `/{id}/appointments`, `/{id}/bills`, `/{id}/summary` (đã có). `patient_documents` table đã có nhưng chưa expose router → cần `GET/POST/DELETE /patients/{id}/documents`. Timeline merge ở client.
-- **Pending**:
-  - [ ] BE: router `patient_documents` (GET list, POST multipart upload, DELETE) gắn vào `routers/patients.py`.
-  - [ ] BE: file storage (local hoặc S3-compatible) + alembic add columns nếu thiếu.
-  - [ ] FE: page với Radix Tabs.
-  - [ ] FE: timeline component gộp appointments + bills + records.
-  - [ ] FE: documents upload dropzone wire BE.
-  - [ ] FE: allergy banner conditional khi `allergies` không rỗng.
+- **API/DB scope**: `GET /patients/{id}`, `/{id}/appointments`, `/{id}/bills`, `/{id}/summary` (đã có). `patient_documents` table đã có model + đã auto-create trên Postgres dev DB. Router mới `routers/patient_documents.py` expose 4 endpoints. Timeline merge ở client.
+- **Done**:
+  - [x] BE: helper `backend/core/uploads.py` — validate extension/size, sinh tên UUID, lưu vào `uploads/patient_documents/<patient_id>/`, defense-in-depth path-traversal check ở `resolve_document_path`.
+  - [x] BE: router `routers/patient_documents.py` — `GET /patients/{id}/documents`, `POST /patients/{id}/documents` (multipart), `GET /patients/{id}/documents/{doc_id}/download` (auth + content-disposition), `DELETE /patients/{id}/documents/{doc_id}`; audit log create/delete; mount trong `main.py`.
+  - [x] BE: dùng `settings.UPLOAD_DIR`/`MAX_UPLOAD_SIZE`/`ALLOWED_UPLOAD_EXTENSIONS` đã có sẵn — không cần migration mới.
+  - [x] FE: `src/app/dashboard/patients/[id]/page.tsx` với Radix Tabs 5 tab + profile header (avatar gradient, badge mã BN, age/gender/DOB/blood) + contact grid 4 ô (SĐT/Email/BHYT/EC) + địa chỉ full-width + 3 quick actions (Sửa / Tạo lịch hẹn / Tạo hoá đơn).
+  - [x] FE: allergy banner đỏ chỉ render khi `allergies` hoặc `medical_history` không rỗng.
+  - [x] FE: `components/patients/PatientTimeline.tsx` — gộp appointments + medical_records + bills theo timestamp desc, dot màu theo loại (green/blue/amber/slate).
+  - [x] FE: `DocumentsTab` dropzone — drag-drop + nút chọn file, multi-upload sequential, progress spinner; list tài liệu có nút Download (fetch blob qua axios để gửi JWT) + Delete (confirm dialog danger variant).
+  - [x] FE: `patientsAPI.getAppointments` / `getBills` / `listDocuments` / `uploadDocument` / `deleteDocument` / `downloadDocument` + type `PatientDocument` trong `lib/api.ts`; query keys `qk.patients.appointments|bills|documents`.
+  - [x] FE: tab "Hồ sơ y tế" reuse `recordsAPI.getByPatientId` (TASK-UI-08 đã có); tab Lịch hẹn / Hoá đơn render table với badge status + format VND.
+- **Note**: File storage hiện local-only (volume `uploads/` trong container). Khi triển khai prod cần mount persistent volume hoặc swap sang S3-compatible — `resolve_document_path` đã đóng gói an toàn để tách backend.
 
 ---
 

@@ -162,6 +162,79 @@ export const patientsAPI = {
 
   getStats: (): Promise<PatientStats> =>
     apiClient.get<PatientStats>('/patients/stats').then((res) => res.data as PatientStats),
+
+  getAppointments: (id: string | number): Promise<Appointment[]> =>
+    apiClient.get<Appointment[]>(`/patients/${id}/appointments`).then((res) => res.data as Appointment[]),
+
+  getBills: (id: string | number): Promise<Bill[]> =>
+    apiClient.get<Bill[]>(`/patients/${id}/bills`).then((res) => res.data as Bill[]),
+
+  // ── Documents (TASK-UI-10) ──────────────────────────────────────────────
+  listDocuments: (id: string | number): Promise<PatientDocument[]> =>
+    apiClient
+      .get<PatientDocument[]>(`/patients/${id}/documents`)
+      .then((res) => res.data as PatientDocument[]),
+
+  uploadDocument: (
+    id: string | number,
+    file: File,
+    documentType = 'general',
+    description?: string,
+  ): Promise<PatientDocument> => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('document_type', documentType)
+    if (description) form.append('description', description)
+    return apiClient
+      .post<PatientDocument>(`/patients/${id}/documents`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((res) => res.data as PatientDocument)
+  },
+
+  deleteDocument: (patientId: string | number, docId: string | number): Promise<null> =>
+    apiClient.delete(`/patients/${patientId}/documents/${docId}`).then((res) => res.data as null),
+
+  /**
+   * Download a patient document. The endpoint requires a Bearer token, so we fetch the
+   * binary via the authenticated axios client and trigger a browser save via a blob URL —
+   * a bare `<a href>` would not send the JWT.
+   */
+  downloadDocument: async (
+    patientId: string | number,
+    docId: string | number,
+    fallbackName = 'document',
+  ): Promise<void> => {
+    const res = await apiClient.get(`/patients/${patientId}/documents/${docId}/download`, {
+      responseType: 'blob',
+    })
+    const blob = res.data as Blob
+    // Server sets `content-disposition: attachment; filename="..."` — extract if present.
+    const disposition = (res.headers?.['content-disposition'] as string | undefined) || ''
+    const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^;"']+)["']?/i)
+    const filename = match ? decodeURIComponent(match[1]) : fallbackName
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  },
+}
+
+export interface PatientDocument {
+  id: number
+  patient_id: number
+  filename: string
+  original_filename: string
+  file_path: string
+  document_type: string
+  description: string | null
+  file_size: number | null
+  uploaded_by: number
+  uploaded_at: string
 }
 
 // ── Doctors ──────────────────────────────────────────────────────────────────
