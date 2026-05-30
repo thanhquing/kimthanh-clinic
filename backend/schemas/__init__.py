@@ -30,6 +30,10 @@ from .common import PaginatedResponse, SuccessResponse, ErrorResponse, StandardR
 from .dashboard import DashboardStats
 from .queue import QueuePatientBase, RoomDisplayResponse, CallNextRequest, NoShowRequest
 from .drug import DrugBase, DrugCreate, DrugUpdate, Drug
+from .doctor_shift import (
+    DoctorShiftBase, DoctorShiftCreate, DoctorShiftUpdate, DoctorShift,
+    DoctorStats,
+)
 from .public_booking import (
     PatientLookupRequest, PatientLookupResponse,
     PublicDoctorResponse, TimeSlot, AvailableSlotsResponse,

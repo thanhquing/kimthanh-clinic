@@ -47,7 +47,7 @@
 | TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟢 DONE | P1 |
 | TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🟢 DONE | P1 |
 | TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟢 DONE | P2 |
-| TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🔴 MISSING | P2 |
+| TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🟢 DONE | P2 |
 | TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟡 PARTIAL | P1 |
 | TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟡 PARTIAL | P1 |
 | TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🔴 MISSING | P1 |
@@ -58,7 +58,7 @@
 | TASK-UI-20 | `print-templates.html` | `/print/*` (hidden routes) | ⚪ N/A | P3 |
 | TASK-UI-21 | `workflow.html` | `/workflow` (docs) | ⚪ N/A | P4 |
 
-> **Quick wins (chỉ thiếu UI, API đã có)**: TASK-UI-12, TASK-UI-18.
+> **Quick wins (chỉ thiếu UI, API đã có)**: TASK-UI-18.
 
 ---
 
@@ -248,17 +248,23 @@
 
 ---
 
-### TASK-UI-12 — Doctor detail [🔴 MISSING]
+### TASK-UI-12 — Doctor detail [🟢 DONE]
+
 - **Mock**: `doctor-detail.html`
 - **Route**: `/dashboard/doctors/[id]`
 - **UI scope**: Profile header + tabs (Thông tin / Lịch làm việc / Hồ sơ khám / Thống kê); week navigator + grid 7×8 ca trực; KPI cards tab Thống kê.
-- **API/DB scope**: `GET /doctors/{id}`, `/{id}/appointments`, `/{id}/schedule` (đã có read). Write schedule chưa có → cần `POST/PUT /doctors/{id}/schedule` + table `doctor_shifts`. Stats có thể derive client hoặc thêm `GET /doctors/{id}/stats?month=`.
-- **Pending**:
-  - [ ] BE: table `doctor_shifts` (doctor_id, weekday, start, end) + migration.
-  - [ ] BE: `POST/PUT/DELETE /doctors/{id}/schedule`.
-  - [ ] FE: page + week navigator + grid schedule editable.
-  - [ ] FE: tab "Thống kê" KPI cards (derive từ appointments + bills).
-  - [ ] FE: link "Mở TV display" → `/display/[id]`.
+- **API/DB scope**: `GET /doctors/{id}`, `/{id}/appointments`, `/{id}/schedule` (đã có read). Mới: bảng `doctor_shifts` + 4 endpoints CRUD `/doctors/{id}/shifts` + `GET /doctors/{id}/stats?month=YYYY-MM`.
+- **Done**:
+  - [x] BE: model `DoctorShift` + migration `c1d3e5f7a9b2_add_doctor_shifts_table` (idempotent, unique `(doctor_id, weekday, start_time)`, FK cascade-delete khi xoá doctor).
+  - [x] BE: schemas `DoctorShiftBase/Create/Update/Read` với regex validate `HH:MM` + `field_validator` chống `end <= start`; schema `DoctorStats`.
+  - [x] BE: `GET /doctors/{id}/shifts` (staff), `POST /doctors/{id}/shifts` (admin, check duplicate), `PUT /doctors/{id}/shifts/{shift_id}` (admin, re-validate end>start), `DELETE /doctors/{id}/shifts/{shift_id}` (admin) — tất cả audit log.
+  - [x] BE: `GET /doctors/{id}/stats?month=YYYY-MM` — count appointments / completed / no_shows / cancelled, sum `Bill.paid_amount` join qua `appointment_id`, derive `no_show_rate` (0..1).
+  - [x] FE: `src/app/dashboard/doctors/[id]/page.tsx` với Radix Tabs 4 tab — profile header (avatar gradient, phone click-to-call, fee VND, status badge), nút "Mở TV display" → `/display/[id]`.
+  - [x] FE: tab "Lịch làm việc" — week navigator `‹ {weekLabel} ›` + "Tuần này" reset, grid 8 cột × 8 rows (`07:00`–`15:30`), ô có shift highlight `bg-blue-100/60`, ô có appointment hiện badge STT/queue_number, hover ô shift hiện nút Trash xoá.
+  - [x] FE: tab "Hồ sơ khám" — table appointments trong tuần đang xem (filter qua `start_date`/`end_date` BE).
+  - [x] FE: tab "Thống kê" — input `<input type="month">` chọn YYYY-MM, 4 KPI cards (Ca khám, Doanh thu, Tỷ lệ no-show, Hoàn tất).
+  - [x] FE: `AddShiftModal` — select weekday + 2 time inputs + note, validation `end > start` client-side, wire `doctorsAPI.createShift` + invalidate query.
+  - [x] FE: `doctorsAPI.getAppointments` / `listShifts` / `createShift` / `updateShift` / `deleteShift` / `getStats` + types `DoctorShift`/`DoctorShiftCreate`/`DoctorStats` + query keys `qk.doctors.appointments|shifts|stats`.
 
 ---
 

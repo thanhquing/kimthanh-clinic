@@ -6,6 +6,7 @@ from .billing import Bill, BillItem, Payment, InsuranceClaim, PaymentStatusEnum,
 from .medical_record import MedicalRecord
 from .lead import Lead
 from .drug import Drug
+from .doctor_shift import DoctorShift
 from backend.core.database import Base
 
 __all__ = [
@@ -41,6 +42,7 @@ __all__ = [
 
     # Catalog models
     "Drug",
+    "DoctorShift",
 
     "Base",
 ]

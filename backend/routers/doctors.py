@@ -290,3 +290,205 @@ async def get_doctor_schedule(
             "completion_rate": (completed / total * 100) if total > 0 else 0,
         },
     })
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# TASK-UI-12 — Doctor weekly shifts + stats
+# ───────────────────────────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/{doctor_id}/shifts",
+    response_model=schemas.StandardResponse[List[schemas.DoctorShift]],
+)
+async def list_doctor_shifts(
+    doctor_id: int,
+    current_user: models.User = Depends(auth.require_staff),
+    db: Session = Depends(database.get_db),
+):
+    """Return all recurring weekly shifts for a doctor (ordered weekday asc, start_time asc)."""
+    doctor = db.query(models.Doctor).filter(models.Doctor.id == doctor_id).first()
+    if not doctor:
+        return R.empty()
+    rows = (
+        db.query(models.DoctorShift)
+        .filter(models.DoctorShift.doctor_id == doctor_id)
+        .order_by(models.DoctorShift.weekday, models.DoctorShift.start_time)
+        .all()
+    )
+    return R.ok(rows)
+
+
+@router.post(
+    "/{doctor_id}/shifts",
+    response_model=schemas.StandardResponse[schemas.DoctorShift],
+    status_code=201,
+)
+async def create_doctor_shift(
+    doctor_id: int,
+    payload: schemas.DoctorShiftCreate,
+    current_user: models.User = Depends(auth.require_admin),
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+):
+    """Register a new recurring shift slot for a doctor (admin only)."""
+    doctor = db.query(models.Doctor).filter(models.Doctor.id == doctor_id).first()
+    if not doctor:
+        raise AppError(E.VALIDATION, "Doctor not found")
+
+    conflict = (
+        db.query(models.DoctorShift)
+        .filter(
+            models.DoctorShift.doctor_id == doctor_id,
+            models.DoctorShift.weekday == payload.weekday,
+            models.DoctorShift.start_time == payload.start_time,
+        )
+        .first()
+    )
+    if conflict:
+        raise AppError(E.VALIDATION, "Ca trực này đã được đăng ký")
+
+    shift = models.DoctorShift(doctor_id=doctor_id, **payload.model_dump())
+    db.add(shift)
+    db.commit()
+    db.refresh(shift)
+
+    try:
+        audit.AuditLogger.log_create(
+            db, current_user.id, "doctor_shifts", shift.id, payload.model_dump(), request,
+        )
+    except Exception as exc:
+        logger.error("Audit logging failed for doctor_shifts: %s", exc)
+
+    return R.ok(shift)
+
+
+@router.put(
+    "/{doctor_id}/shifts/{shift_id}",
+    response_model=schemas.StandardResponse[schemas.DoctorShift],
+)
+async def update_doctor_shift(
+    doctor_id: int,
+    shift_id: int,
+    payload: schemas.DoctorShiftUpdate,
+    current_user: models.User = Depends(auth.require_admin),
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+):
+    shift = (
+        db.query(models.DoctorShift)
+        .filter(models.DoctorShift.id == shift_id, models.DoctorShift.doctor_id == doctor_id)
+        .first()
+    )
+    if not shift:
+        return R.empty()
+
+    old = {c.name: getattr(shift, c.name) for c in shift.__table__.columns}
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(shift, field, value)
+
+    if shift.end_time <= shift.start_time:
+        raise AppError(E.VALIDATION, "end_time must be after start_time")
+
+    db.commit()
+    db.refresh(shift)
+
+    try:
+        audit.AuditLogger.log_update(db, current_user.id, "doctor_shifts", shift.id, old, update_data, request)
+    except Exception as exc:
+        logger.error("Audit logging failed for doctor_shifts: %s", exc)
+
+    return R.ok(shift)
+
+
+@router.delete(
+    "/{doctor_id}/shifts/{shift_id}",
+    response_model=schemas.StandardResponse[None],
+)
+async def delete_doctor_shift(
+    doctor_id: int,
+    shift_id: int,
+    current_user: models.User = Depends(auth.require_admin),
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+):
+    shift = (
+        db.query(models.DoctorShift)
+        .filter(models.DoctorShift.id == shift_id, models.DoctorShift.doctor_id == doctor_id)
+        .first()
+    )
+    if not shift:
+        return R.empty()
+
+    old = {"weekday": shift.weekday, "start_time": shift.start_time, "end_time": shift.end_time}
+    db.delete(shift)
+    db.commit()
+
+    try:
+        audit.AuditLogger.log_delete(db, current_user.id, "doctor_shifts", shift_id, old, request)
+    except Exception as exc:
+        logger.error("Audit logging failed for doctor_shifts delete: %s", exc)
+
+    return R.ok()
+
+
+@router.get(
+    "/{doctor_id}/stats",
+    response_model=schemas.StandardResponse[schemas.DoctorStats],
+)
+async def get_doctor_stats(
+    doctor_id: int,
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$", description="YYYY-MM"),
+    current_user: models.User = Depends(auth.require_staff),
+    db: Session = Depends(database.get_db),
+):
+    """Aggregate KPIs for a doctor over a given month (appointments / no-show rate / revenue)."""
+    doctor = db.query(models.Doctor).filter(models.Doctor.id == doctor_id).first()
+    if not doctor:
+        return R.empty()
+
+    try:
+        year, mo = month.split("-")
+        year_i, mo_i = int(year), int(mo)
+        start_dt = datetime(year_i, mo_i, 1)
+        if mo_i == 12:
+            end_dt = datetime(year_i + 1, 1, 1)
+        else:
+            end_dt = datetime(year_i, mo_i + 1, 1)
+    except (ValueError, TypeError):
+        raise AppError(E.VALIDATION, "Invalid month format. Use YYYY-MM")
+
+    from backend.models.appointment import AppointmentStatusEnum
+
+    appts = (
+        db.query(models.Appointment)
+        .filter(
+            models.Appointment.doctor_id == doctor_id,
+            models.Appointment.scheduled_datetime >= start_dt,
+            models.Appointment.scheduled_datetime < end_dt,
+        )
+        .all()
+    )
+
+    total = len(appts)
+    completed = sum(1 for a in appts if a.status == AppointmentStatusEnum.COMPLETED)
+    no_shows = sum(1 for a in appts if a.status == AppointmentStatusEnum.NO_SHOW)
+    cancelled = sum(1 for a in appts if a.status == AppointmentStatusEnum.CANCELLED)
+
+    appt_ids = [a.id for a in appts]
+    revenue_q = (
+        db.query(func.coalesce(func.sum(models.Bill.paid_amount), 0.0))
+        .filter(models.Bill.appointment_id.in_(appt_ids))
+        if appt_ids else None
+    )
+    revenue = float(revenue_q.scalar() or 0.0) if revenue_q is not None else 0.0
+
+    return R.ok(schemas.DoctorStats(
+        appointments=total,
+        completed=completed,
+        no_shows=no_shows,
+        cancelled=cancelled,
+        revenue=revenue,
+        no_show_rate=(no_shows / total) if total > 0 else 0.0,
+    ))
