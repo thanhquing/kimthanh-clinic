@@ -71,6 +71,12 @@ const NAV_ICONS = [
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 4h2m4-4h-2m-2 0h-2m4 4v2m-4 0h-2v-2m2-2h2v2" />
       </svg>
   ),
+  // Audit logs (clipboard with checkmark — admin-only nhật ký)
+  (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+      </svg>
+  ),
 ];
 
 export function Sidebar() {
@@ -89,6 +95,7 @@ export function Sidebar() {
     { label: t('nav.records'), href: ROUTES.RECORDS, icon: NAV_ICONS[5] },
     { label: t('nav.inventory'), href: ROUTES.INVENTORY, icon: NAV_ICONS[6] },
     { label: t('nav.analytics'), href: ROUTES.ANALYTICS, icon: NAV_ICONS[7] },
+    { label: t('nav.auditLogs'), href: ROUTES.AUDIT_LOGS, icon: NAV_ICONS[10] },
     { label: t('nav.system'), href: ROUTES.SYSTEM, icon: NAV_ICONS[8] },
   ];
 

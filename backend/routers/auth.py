@@ -415,14 +415,46 @@ async def get_audit_logs(
     user_id: Optional[int] = None,
     action: Optional[str] = None,
     table_name: Optional[str] = None,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
     limit: int = 100,
     offset: int = 0,
     current_user: models.User = Depends(security.require_admin),
     db: Session = Depends(database.get_db),
 ):
-    """Get audit logs (admin only)."""
-    logs = audit.get_audit_logs(db, user_id=user_id, action=action, table_name=table_name, limit=limit, offset=offset)
+    """Get audit logs (admin only). Supports date range + action / table / user filters."""
+    logs = audit.get_audit_logs(
+        db,
+        user_id=user_id, action=action, table_name=table_name,
+        start_date=start_date, end_date=end_date,
+        limit=limit, offset=offset,
+    )
     return R.ok(logs)
+
+
+@router.get("/audit-logs/count", response_model=schemas.StandardResponse[dict])
+async def get_audit_logs_count(
+    user_id: Optional[int] = None,
+    action: Optional[str] = None,
+    table_name: Optional[str] = None,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
+    current_user: models.User = Depends(security.require_admin),
+    db: Session = Depends(database.get_db),
+):
+    """Return total count for the same filter combination — used by FE pagination."""
+    query = db.query(models.AuditLog)
+    if user_id:
+        query = query.filter(models.AuditLog.user_id == user_id)
+    if action:
+        query = query.filter(models.AuditLog.action == action)
+    if table_name:
+        query = query.filter(models.AuditLog.table_name == table_name)
+    if start_date:
+        query = query.filter(models.AuditLog.created_at >= start_date)
+    if end_date:
+        query = query.filter(models.AuditLog.created_at <= end_date)
+    return R.ok({"total": query.count()})
 
 
 @router.get("/user-activity/{user_id}", response_model=schemas.StandardResponse[dict])

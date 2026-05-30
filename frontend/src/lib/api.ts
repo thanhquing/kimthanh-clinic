@@ -159,10 +159,23 @@ export const authAPI = {
     action?: string;
     table_name?: string;
     user_id?: number;
+    start_date?: string;
+    end_date?: string;
   }): Promise<AuditLog[]> =>
     apiClient
       .get<AuditLog[]>("/auth/audit-logs", { params })
       .then((res) => res.data as AuditLog[]),
+
+  getAuditLogsCount: (params?: {
+    action?: string;
+    table_name?: string;
+    user_id?: number;
+    start_date?: string;
+    end_date?: string;
+  }): Promise<{ total: number }> =>
+    apiClient
+      .get<{ total: number }>("/auth/audit-logs/count", { params })
+      .then((res) => res.data as { total: number }),
 };
 
 // ── Patients ─────────────────────────────────────────────────────────────────

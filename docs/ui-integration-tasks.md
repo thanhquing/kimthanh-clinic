@@ -53,12 +53,12 @@
 | TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🟢 DONE | P1 |
 | TASK-UI-16 | `records.html` | `/dashboard/records` | 🟢 DONE | P2 |
 | TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟢 DONE | P2 |
-| TASK-UI-18 | `audit-logs.html` | `/dashboard/audit-logs` | 🔴 MISSING | P3 |
+| TASK-UI-18 | `audit-logs.html` | `/dashboard/audit-logs` | 🟢 DONE | P3 |
 | TASK-UI-19 | `settings.html` | `/dashboard/settings/*` | 🟠 STUB | P2 |
 | TASK-UI-20 | `print-templates.html` | `/print/*` (hidden routes) | ⚪ N/A | P3 |
 | TASK-UI-21 | `workflow.html` | `/workflow` (docs) | ⚪ N/A | P4 |
 
-> **Quick wins (chỉ thiếu UI, API đã có)**: TASK-UI-18.
+> **Quick wins**: tất cả P1/P2 đã DONE — còn lại P3 polish + N/A.
 
 ---
 
@@ -371,16 +371,23 @@
 
 ---
 
-### TASK-UI-18 — Audit Logs [🔴 MISSING]
+### TASK-UI-18 — Audit Logs [🟢 DONE]
+
 - **Mock**: `audit-logs.html`
 - **Route**: `/dashboard/audit-logs` (admin-only)
 - **UI scope**: Filter (user, action, date); table 7 cột (time/user/action/table/record_id/IP/expand-diff); expandable row JSON old/new; export JSON.
-- **API/DB scope**: `GET /auth/audit-logs`, `POST /auth/export-audit-logs` (đã có).
-- **Pending**:
-  - [ ] FE: page + RBAC guard admin.
-  - [ ] FE: expandable row JSON pretty-print.
-  - [ ] FE: pagination + server-side filter.
-  - [ ] FE: sidebar item "Audit log".
+- **API/DB scope**: `GET /auth/audit-logs` (đã có, đã extend với `start_date/end_date`), `GET /auth/audit-logs/count` (mới), `POST /auth/export-audit-logs` (đã có nhưng FE đang dùng client-side export trực tiếp).
+- **Done**:
+  - [x] BE: extend `GET /auth/audit-logs` ([routers/auth.py](backend/routers/auth.py)) — thêm `start_date` + `end_date` Optional[datetime] params (helper `audit.get_audit_logs` đã sẵn support, chỉ chưa expose).
+  - [x] BE: `GET /auth/audit-logs/count` mới — apply cùng filter set, trả `{total}` cho FE pagination.
+  - [x] FE: `authAPI.getAuditLogs` extend với `start_date/end_date`; `authAPI.getAuditLogsCount` mới.
+  - [x] FE: `src/app/dashboard/audit-logs/page.tsx` — RBAC guard client-side (`user.role === 'admin'` → render; non-admin thấy banner amber "Chỉ admin xem được" + nút "Quay lại Dashboard"). BE-side `require_admin` đã chặn sẵn từ trước.
+  - [x] FE: filter bar inline — action select 6 options (CREATE/UPDATE/DELETE/LOGIN/LOGOUT/all), table input free-text, user_id input number, 2 date inputs (start/end), nút "Xoá bộ lọc". Filter changes auto-reset page=1.
+  - [x] FE: table 7 cột — time (HH:mm:ss mono), user_id, action badge 5 màu (emerald/blue/rose/slate), table_name, record_id mono, ip_address mono, nút "Diff" với chevron up/down expand.
+  - [x] FE: expandable row — grid 2 ô OLD (rose tint) + NEW (emerald tint), background slate-900 mimic terminal, `prettyJson()` helper parse-and-format JSON string (fallback raw text khi parse fail); show user_agent dưới khi có.
+  - [x] FE: pagination 25/trang với ‹ › buttons + "Trang N/M · X bản ghi" — server-side qua `offset/limit`.
+  - [x] FE: nút "Export JSON" — fetch tối đa 10k bản ghi với cùng filter, download qua `Blob` + `URL.createObjectURL` thay vì gọi BE export endpoint (gọn hơn, không cần state-machine cho download status). File name `audit_logs_{date}.json`.
+  - [x] FE: sidebar item "Nhật ký hệ thống" / "Audit Log" với icon clipboard-check; route `ROUTES.AUDIT_LOGS` đã có sẵn từ trước.
 
 ---
 
