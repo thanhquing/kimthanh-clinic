@@ -385,3 +385,52 @@ async def get_patient_billing_report(
         "bills": bills,
         "payments": payments,
     })
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# TASK-UI-14 — Billing list KPI aggregate
+# ───────────────────────────────────────────────────────────────────────────────
+
+
+@router.get("/stats", response_model=schemas.StandardResponse[dict])
+async def get_billing_stats(
+    current_user: models.User = Depends(auth.require_receptionist),
+    db: Session = Depends(database.get_db),
+):
+    """Aggregate KPIs for the billing dashboard (4 cards): month revenue, outstanding total,
+    today paid, and bill count this month.
+    """
+    now = datetime.now()
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    month_revenue = (
+        db.query(func.coalesce(func.sum(models.Payment.amount), 0.0))
+        .filter(models.Payment.payment_date >= month_start)
+        .scalar()
+    ) or 0.0
+
+    today_paid = (
+        db.query(func.coalesce(func.sum(models.Payment.amount), 0.0))
+        .filter(models.Payment.payment_date >= today_start)
+        .scalar()
+    ) or 0.0
+
+    outstanding_total = (
+        db.query(func.coalesce(func.sum(models.Bill.total_amount - models.Bill.paid_amount), 0.0))
+        .filter(models.Bill.payment_status.in_([PaymentStatusEnum.PENDING, PaymentStatusEnum.PARTIAL]))
+        .scalar()
+    ) or 0.0
+
+    month_count = (
+        db.query(func.count(models.Bill.id))
+        .filter(models.Bill.bill_date >= month_start)
+        .scalar()
+    ) or 0
+
+    return R.ok({
+        "month_revenue": float(month_revenue),
+        "outstanding": float(outstanding_total),
+        "today_paid": float(today_paid),
+        "month_count": int(month_count),
+    })

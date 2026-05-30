@@ -49,7 +49,7 @@
 | TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟢 DONE | P2 |
 | TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🟢 DONE | P2 |
 | TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟢 DONE | P1 |
-| TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟡 PARTIAL | P1 |
+| TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟢 DONE | P1 |
 | TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🔴 MISSING | P1 |
 | TASK-UI-16 | `records.html` | `/dashboard/records` | 🟠 STUB | P2 |
 | TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟡 PARTIAL | P2 |
@@ -287,15 +287,23 @@
 
 ---
 
-### TASK-UI-14 — Billing list [🟡 PARTIAL]
+### TASK-UI-14 — Billing list [🟢 DONE]
+
 - **Mock**: `billing.html`
 - **Route**: `/dashboard/billing`
 - **UI scope**: 4 KPI; filter; table; modal tạo HĐ với line items; modal thu tiền.
-- **API/DB scope**: `POST /billing/bills`, `GET /billing/bills`, `POST /billing/bills/{id}/payments`, `GET /billing/reports/revenue`, `/outstanding-bills` (đã có). Services catalog cho line items phụ thuộc TASK-UI-19. KPI có thể derive.
-- **Pending**:
-  - [ ] FE: modal tạo HĐ với line items — fallback nhập manual nếu chưa có services catalog.
-  - [ ] FE: KPI 4 ô (today_paid, month_revenue, outstanding, count).
-  - [ ] FE: click row → `/dashboard/billing/[id]` (TASK-UI-15).
+- **API/DB scope**: `POST /billing/bills`, `GET /billing/bills`, `POST /billing/bills/{id}/payments` (đã có). Mới: `GET /billing/stats` aggregate KPI để khỏi gọi 2-3 endpoint khác nhau.
+- **Done**:
+  - [x] BE: thêm `GET /billing/stats` ([routers/billing.py](backend/routers/billing.py)) — aggregate `month_revenue` (sum payments in month), `outstanding` (sum bills.total - bills.paid where status pending/partial), `today_paid` (sum payments today), `month_count` (count bills in month). Require_receptionist.
+  - [x] FE: rewrite `src/app/dashboard/billing/page.tsx` bỏ Card layout cũ, theo đúng mock — header 2-line + nút "Tạo hoá đơn".
+  - [x] FE: 4 KPI cards (TrendingUp emerald / AlertCircle rose / CheckCircle blue / FileText amber) — format VND đầy đủ, đọc từ `billingAPI.getStats`.
+  - [x] FE: filter bar inline — search (mã/tên BN), status select (4 options PaymentStatusEnum — schema không có overdue), 2 date inputs, nút "Xoá bộ lọc". Client-side filter (BE list trả full data user có quyền).
+  - [x] FE: table 7 cột — Mã (link xanh sang detail), BN (resolve qua Map từ `usePatientList`), ngày, tổng VND đậm, đã thu emerald, còn nợ rose nếu > 0, badge status 4 màu, actions Xem / **Thu tiền** (chỉ hiện khi owe > 0 và not cancelled).
+  - [x] FE: click cell "Mã HĐ" hoặc Xem → `router.push('/dashboard/billing/{id}')` (target TASK-UI-15).
+  - [x] FE: `Modal` "Tạo hoá đơn" — select patient, line items dynamic (add/remove/edit), input giảm giá + VAT %, computed subtotal/tax/total realtime, validate ít nhất 1 dòng + patient bắt buộc; auto-set `due_date = bill_date + 30 ngày` vì BE require `due_date > bill_date`.
+  - [x] FE: `Modal` "Thu tiền" — pre-fill số tiền = còn nợ, max validation, select payment method (5 options matching BE pattern), notes; wire `billingAPI.createPayment`. Invalidate `qk.bills.all` + `qk.bills.stats` + `qk.bills.payments(id)` sau khi thu.
+  - [x] FE: `billingAPI.getStats` + interface `BillingStats` trong `lib/api.ts`; query key `qk.bills.stats` + `qk.bills.payments(id)`.
+- **Note**: Services catalog (chọn từ dropdown thay vì nhập tay) vẫn pending TASK-UI-19; hiện form nhập manual item name + price. Mục VAT/Discount chỉ là local input — BE Pydantic validator đảm bảo `total = subtotal + tax - discount`, hai bên đã đồng bộ format.
 
 ---
 

@@ -470,7 +470,19 @@ export const billingAPI = {
     apiClient
       .get<Payment[]>(`/billing/bills/${billId}/payments`)
       .then((res) => res.data as Payment[]),
+
+  getStats: (): Promise<BillingStats> =>
+    apiClient
+      .get<BillingStats>("/billing/stats")
+      .then((res) => res.data as BillingStats),
 };
+
+export interface BillingStats {
+  month_revenue: number
+  outstanding: number
+  today_paid: number
+  month_count: number
+}
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 

@@ -36,6 +36,8 @@ export const qk = {
     all: ['bills'] as const,
     list: (params?: Record<string, unknown>) => ['bills', 'list', params ?? {}] as const,
     detail: (id: string | number) => ['bills', 'detail', String(id)] as const,
+    payments: (id: string | number) => ['bills', 'detail', String(id), 'payments'] as const,
+    stats: ['bills', 'stats'] as const,
   },
   inventory: {
     all: ['inventory'] as const,
