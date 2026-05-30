@@ -46,7 +46,7 @@
 | TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟢 DONE | P1 |
 | TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟢 DONE | P1 |
 | TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🟢 DONE | P1 |
-| TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟡 PARTIAL | P2 |
+| TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟢 DONE | P2 |
 | TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🔴 MISSING | P2 |
 | TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟡 PARTIAL | P1 |
 | TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟡 PARTIAL | P1 |
@@ -232,15 +232,19 @@
 
 ---
 
-### TASK-UI-11 — Doctors list [🟡 PARTIAL]
+### TASK-UI-11 — Doctors list [🟢 DONE]
+
 - **Mock**: `doctors.html`
 - **Route**: `/dashboard/doctors`
 - **UI scope**: Table 7 cột (avatar+tên, chuyên khoa, license, phone, fee, status, actions) + modal CRUD.
-- **API/DB scope**: `GET /doctors`, `POST`, `PUT /doctors/{id}`, `DELETE` (đã có).
-- **Pending**:
-  - [ ] FE: avatar + name 2-line theo mock; status badge.
-  - [ ] FE: confirm dialog cho soft-delete.
-  - [ ] FE: click row → `/dashboard/doctors/[id]` (TASK-UI-12).
+- **API/DB scope**: `GET /doctors`, `POST`, `PUT /doctors/{id}`, `DELETE` (đã có — soft-delete qua `is_active=false`).
+- **Done**:
+  - [x] FE: rewrite `src/app/dashboard/doctors/page.tsx` bỏ Card layout cũ, theo đúng mock — header counter `{N} bác sĩ · {M} chuyên khoa`, search bar 1 dòng + nút "Thêm bác sĩ" góc phải.
+  - [x] FE: table 7 cột: avatar gradient tròn (initial last+first) + tên 2-line (`BS. {last} {first}` + email), chuyên khoa + qualification 2-line, license mono, phone, phí khám VND đậm xanh, status badge emerald/rose, 4 action icons (Eye view / Monitor TV display / Pencil edit / Trash2 disable).
+  - [x] FE: click row hoặc icon Eye → `router.push('/dashboard/doctors/[id]')` (target TASK-UI-12); icon Monitor → `window.open('/display/[id]')`.
+  - [x] FE: `Modal` + `DoctorForm` cho Add (size xl, subtitle về tài khoản đăng nhập) và Edit (title hiển thị tên BS).
+  - [x] FE: `ConfirmDialog` danger variant cho soft-delete — message "Tài khoản BS. X sẽ không nhận lịch hẹn mới…", nút "Vô hiệu hoá"; disable nút Trash2 khi đã `!is_active`; row đã inactive hiển thị opacity-50.
+  - [x] FE: dùng `react-hot-toast` + `getApiErrorMessage` cho mọi mutation error; client-side filter theo tên/chuyên khoa/license/phone/email.
 
 ---
 

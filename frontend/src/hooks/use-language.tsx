@@ -6,7 +6,7 @@ import { Language, translations } from '@/lib/translations';
 interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (key: string) => string;
+  t: (key: string, vars?: Record<string, string | number>) => string;
 }
 
 const LanguageContext = createContext<LanguageContextType>({
@@ -37,8 +37,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const t = useCallback((key: string): string => {
-    return translations[language]?.[key] || translations['vi']?.[key] || key;
+  const t = useCallback((key: string, vars?: Record<string, string | number>): string => {
+    const raw = translations[language]?.[key] || translations['vi']?.[key] || key;
+    if (!vars) return raw;
+    return raw.replace(/\{(\w+)\}/g, (_match, name: string) =>
+      name in vars ? String(vars[name]) : `{${name}}`,
+    );
   }, [language]);
 
   return (

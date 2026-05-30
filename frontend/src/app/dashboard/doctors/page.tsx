@@ -1,240 +1,298 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import {
-  Plus,
-  Search,
-  Filter,
-  MoreHorizontal,
-  Edit,
-  Eye,
-  UserCheck,
-  Monitor,
-} from 'lucide-react'
-import { useCreateDoctor, useDoctorList, useUpdateDoctor } from '@/hooks/use-doctors'
+import { useRouter } from 'next/navigation'
+import { Eye, Monitor, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import toast from 'react-hot-toast'
+
+import { Modal, ConfirmDialog } from '@/components/ui/modal'
+import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import DoctorForm from '@/components/forms/DoctorForm'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import type { Doctor, DoctorCreate, DoctorUpdate } from '@/types/api'
+
+import { useCreateDoctor, useDeleteDoctor, useDoctorList, useUpdateDoctor } from '@/hooks/use-doctors'
 import { useLanguage } from '@/hooks/use-language'
+import { getApiErrorMessage } from '@/lib/api-error'
+import { ROUTES } from '@/lib/constants'
+import { cn } from '@/lib/utils'
+import type { Doctor, DoctorCreate, DoctorUpdate } from '@/types/api'
+
+function fmtVND(n?: number | null): string {
+  if (typeof n !== 'number') return '—'
+  return new Intl.NumberFormat('vi-VN').format(n) + ' ₫'
+}
+
+function initialsFor(d: Doctor): string {
+  const a = (d.last_name || '').trim().charAt(0)
+  const b = (d.first_name || '').trim().charAt(0)
+  return (a + b).toUpperCase() || '?'
+}
 
 export default function DoctorsPage() {
+  const router = useRouter()
   const { t } = useLanguage()
-  const [searchTerm, setSearchTerm] = useState('')
-  const [showAddForm, setShowAddForm] = useState(false)
-  const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null)
-  const [showEditForm, setShowEditForm] = useState(false)
 
-  const { data: doctors = [], isPending: loading } = useDoctorList()
+  const [search, setSearch] = useState('')
+  const [addOpen, setAddOpen] = useState(false)
+  const [editing, setEditing] = useState<Doctor | null>(null)
+  const [confirmDel, setConfirmDel] = useState<Doctor | null>(null)
+
+  const { data: doctors = [], isPending } = useDoctorList()
   const createDoctor = useCreateDoctor()
   const updateDoctor = useUpdateDoctor()
+  const deleteDoctor = useDeleteDoctor()
 
-  const openAddForm = () => setShowAddForm(true)
-  const openEditForm = (doctor: Doctor) => { setEditingDoctor(doctor); setShowEditForm(true) }
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return doctors
+    return doctors.filter((d) =>
+      [d.first_name, d.last_name, d.specialization, d.email, d.phone, d.license_number]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+    )
+  }, [doctors, search])
 
-  const handleCreateOrUpdate = async (data: DoctorCreate | DoctorUpdate) => {
-    if (editingDoctor) {
-      await updateDoctor.mutateAsync({ id: editingDoctor.id, data })
-      setShowEditForm(false)
-      setEditingDoctor(null)
-    } else {
+  const specCount = useMemo(() => new Set(doctors.map((d) => d.specialization).filter(Boolean)).size, [doctors])
+
+  const handleCreate = async (data: DoctorCreate | DoctorUpdate) => {
+    try {
       await createDoctor.mutateAsync(data as DoctorCreate)
-      setShowAddForm(false)
+      setAddOpen(false)
+      toast.success(t('doctors.createSuccess'))
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, t('doctors.createFailed')))
     }
   }
 
-  const filteredDoctors = useMemo(
-    () =>
-      doctors.filter((doctor) => {
-        const q = searchTerm.toLowerCase()
-        return (
-          doctor?.first_name?.toLowerCase().includes(q) ||
-          doctor?.last_name?.toLowerCase().includes(q) ||
-          doctor.specialization.toLowerCase().includes(q) ||
-          doctor.email.toLowerCase().includes(q)
-        )
-      }),
-    [doctors, searchTerm],
-  )
+  const handleUpdate = async (data: DoctorCreate | DoctorUpdate) => {
+    if (!editing) return
+    try {
+      await updateDoctor.mutateAsync({ id: editing.id, data })
+      setEditing(null)
+      toast.success(t('doctors.updateSuccess'))
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, t('doctors.updateFailed')))
+    }
+  }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="loading-spinner w-12 h-12 mx-auto mb-4"></div>
-          <p className="text-gray-600">{t('common.loading')}</p>
-        </div>
-      </div>
-    )
+  const handleDelete = async () => {
+    if (!confirmDel) return
+    try {
+      await deleteDoctor.mutateAsync(confirmDel.id)
+      setConfirmDel(null)
+      toast.success(t('doctors.disableSuccess'))
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, t('doctors.disableFailed')))
+    }
   }
 
   return (
-    <>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">{t('doctors.title')}</h1>
-            <p className="text-gray-600">{t('doctors.subtitle')}</p>
-          </div>
-          <Button className="flex items-center space-x-2" onClick={openAddForm}>
-            <Plus className="w-4 h-4" />
-            <span>{t('doctors.addNew')}</span>
-          </Button>
+    <main className="p-6 space-y-5 max-w-[1200px] mx-auto">
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <div className="flex justify-between items-center gap-3 flex-wrap">
+        <div>
+          <h2 className="text-xl font-bold">{t('doctors.title')}</h2>
+          <p className="text-sm text-slate-500">
+            {t('doctors.subtitleCount', { count: doctors.length, specs: specCount })}
+          </p>
         </div>
-
-        {/* Search and Filters */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('doctors.searchFilter')}</CardTitle>
-            <CardDescription>{t('doctors.searchFilterDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center space-x-4">
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <Input
-                  placeholder={t('doctors.searchPlaceholder')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-              <Button variant="outline" className="flex items-center space-x-2">
-                <Filter className="w-4 h-4" />
-                <span>{t('doctors.filters')}</span>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Doctors List */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>{t('doctors.allDoctors')}</CardTitle>
-                <CardDescription>
-                  {filteredDoctors.length} {t('doctors.ofDoctors')} {doctors.length} {t('doctors.title').toLowerCase()}
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.doctor')}</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.id')}</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.specialization')}</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.contact')}</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.status')}</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-900">{t('doctors.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredDoctors.map((doctor) => (
-                    <tr key={doctor.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-4 px-4">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                            <UserCheck className="w-5 h-5 text-blue-600" />
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900">
-                              Dr. {doctor.first_name + ' ' + doctor.last_name}
-                            </p>
-                            <p className="text-sm text-gray-500">{doctor.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-4 px-4">
-                        <Badge variant="secondary">{doctor.id}</Badge>
-                      </td>
-                      <td className="py-4 px-4">
-                        <p className="text-gray-900">{doctor.specialization}</p>
-                        <p className="text-sm text-gray-500">{doctor.qualification}</p>
-                      </td>
-                      <td className="py-4 px-4">
-                        <p className="text-gray-900">{doctor.phone}</p>
-                      </td>
-                      <td className="py-4 px-4">
-                        <Badge className={doctor.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
-                          {doctor.is_active ? 'active' : 'inactive'}
-                        </Badge>
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="flex items-center space-x-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Xem màn hình chờ"
-                            onClick={() => window.open(`/display/${doctor.id}`, '_blank')}
-                          >
-                            <Monitor className="w-4 h-4 text-blue-600" />
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => openEditForm(doctor)}>
-                            <Eye className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => openEditForm(doctor)}>
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => { }}>
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {filteredDoctors.length === 0 && (
-              <div className="text-center py-12">
-                <UserCheck className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">{t('doctors.noDoctors')}</h3>
-                <p className="text-gray-600">
-                  {searchTerm ? t('doctors.tryAdjusting') : t('doctors.getStarted')}
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <button
+          onClick={() => setAddOpen(true)}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center gap-2"
+        >
+          <Plus className="w-4 h-4" />
+          {t('doctors.addNew')}
+        </button>
       </div>
 
-      {/* Add Dialog */}
-      <Dialog open={showAddForm} onOpenChange={setShowAddForm}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{t('doctors.addTitle')}</DialogTitle>
-          </DialogHeader>
-          <DoctorForm
-            onDoctorAdded={handleCreateOrUpdate}
-            onCancel={() => setShowAddForm(false)}
+      {/* ── Search ─────────────────────────────────────────────────────────── */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('doctors.searchPlaceholderFull')}
+            className="w-full pl-10 pr-3 py-2.5 rounded-lg border border-slate-200 text-sm outline-none focus:border-blue-500"
           />
-        </DialogContent>
-      </Dialog>
+        </div>
+      </div>
 
-      {/* Edit Dialog */}
-      <Dialog open={showEditForm} onOpenChange={setShowEditForm}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{t('doctors.editTitle')}</DialogTitle>
-          </DialogHeader>
-          {editingDoctor && (
-            <DoctorForm
-              doctor={editingDoctor}
-              onDoctorAdded={handleCreateOrUpdate}
-              onCancel={() => setShowEditForm(false)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
+      {/* ── Table ──────────────────────────────────────────────────────────── */}
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        {isPending ? (
+          <div className="p-10 flex items-center justify-center"><LoadingSpinner /></div>
+        ) : filtered.length === 0 ? (
+          <div className="p-10 text-center text-slate-500">
+            {search ? t('doctors.emptyNoMatch') : t('doctors.emptyNoData')}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+                <tr>
+                  <th className="text-left px-5 py-3">{t('doctors.doctor')}</th>
+                  <th className="text-left">{t('doctors.specialization')}</th>
+                  <th className="text-left">{t('doctors.licenseNumber')}</th>
+                  <th className="text-left">{t('doctors.phone')}</th>
+                  <th className="text-left">{t('doctors.fee')}</th>
+                  <th className="text-left">{t('doctors.status')}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((d) => (
+                  <tr
+                    key={d.id}
+                    className={cn('hover:bg-slate-50 transition-colors', !d.is_active && 'opacity-50')}
+                  >
+                    <td
+                      onClick={() => router.push(`${ROUTES.DOCTORS}/${d.id}`)}
+                      className="px-5 py-3 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
+                          {initialsFor(d)}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">
+                            BS. {d.last_name} {d.first_name}
+                          </div>
+                          <div className="text-xs text-slate-500 truncate">{d.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="text-slate-900">{d.specialization}</div>
+                      {d.qualification && (
+                        <div className="text-xs text-slate-500 truncate">{d.qualification}</div>
+                      )}
+                    </td>
+                    <td className="font-mono text-xs">{d.license_number}</td>
+                    <td className="text-slate-600">{d.phone}</td>
+                    <td className="font-bold text-blue-700">{fmtVND(d.consultation_fee)}</td>
+                    <td>
+                      <span
+                        className={cn(
+                          'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold',
+                          d.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700',
+                        )}
+                      >
+                        {d.is_active ? t('doctors.statusActive') : t('doctors.statusInactive')}
+                      </span>
+                    </td>
+                    <td className="text-right pr-5 py-3 whitespace-nowrap">
+                      <ActionBtn
+                        title={t('doctors.actionView')}
+                        onClick={() => router.push(`${ROUTES.DOCTORS}/${d.id}`)}
+                        hoverCls="hover:text-blue-600"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </ActionBtn>
+                      <ActionBtn
+                        title={t('doctors.actionDisplay')}
+                        onClick={() => window.open(`/display/${d.id}`, '_blank')}
+                        hoverCls="hover:text-slate-900"
+                      >
+                        <Monitor className="w-4 h-4" />
+                      </ActionBtn>
+                      <ActionBtn
+                        title={t('doctors.actionEdit')}
+                        onClick={() => setEditing(d)}
+                        hoverCls="hover:text-amber-600"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </ActionBtn>
+                      <ActionBtn
+                        title={t('doctors.actionDisable')}
+                        onClick={() => setConfirmDel(d)}
+                        hoverCls="hover:text-rose-600"
+                        disabled={!d.is_active}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </ActionBtn>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* ── Add modal ──────────────────────────────────────────────────────── */}
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title={t('doctors.addTitle')}
+        subtitle={t('doctors.addSubtitle')}
+        size="xl"
+      >
+        <DoctorForm onDoctorAdded={handleCreate} onCancel={() => setAddOpen(false)} />
+      </Modal>
+
+      {/* ── Edit modal ─────────────────────────────────────────────────────── */}
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={
+          editing
+            ? t('doctors.editTitleFor', { name: `${editing.last_name} ${editing.first_name}` })
+            : ''
+        }
+        size="xl"
+      >
+        {editing && (
+          <DoctorForm doctor={editing} onDoctorAdded={handleUpdate} onCancel={() => setEditing(null)} />
+        )}
+      </Modal>
+
+      {/* ── Confirm delete (soft-disable) ──────────────────────────────────── */}
+      <ConfirmDialog
+        open={confirmDel !== null}
+        onClose={() => setConfirmDel(null)}
+        title={t('doctors.disableTitle')}
+        message={
+          confirmDel
+            ? t('doctors.disableMessage', { name: `${confirmDel.last_name} ${confirmDel.first_name}` })
+            : ''
+        }
+        confirmText={t('doctors.disableConfirm')}
+        variant="danger"
+        loading={deleteDoctor.isPending}
+        onConfirm={handleDelete}
+      />
+    </main>
+  )
+}
+
+function ActionBtn({
+  title,
+  onClick,
+  children,
+  hoverCls,
+  disabled,
+}: {
+  title: string
+  onClick: () => void
+  children: React.ReactNode
+  hoverCls: string
+  disabled?: boolean
+}) {
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+      title={title}
+      disabled={disabled}
+      className={cn(
+        'inline-flex items-center justify-center w-8 h-8 rounded text-slate-500 transition-colors',
+        disabled ? 'opacity-40 cursor-not-allowed' : hoverCls,
+      )}
+    >
+      {children}
+    </button>
   )
 }
