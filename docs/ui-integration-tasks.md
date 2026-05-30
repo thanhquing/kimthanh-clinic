@@ -54,11 +54,11 @@
 | TASK-UI-16 | `records.html` | `/dashboard/records` | 🟢 DONE | P2 |
 | TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟢 DONE | P2 |
 | TASK-UI-18 | `audit-logs.html` | `/dashboard/audit-logs` | 🟢 DONE | P3 |
-| TASK-UI-19 | `settings.html` | `/dashboard/settings/*` | 🟠 STUB | P2 |
+| TASK-UI-19 | `settings.html` | `/dashboard/settings/*` | 🟢 DONE | P2 |
 | TASK-UI-20 | `print-templates.html` | `/print/*` (hidden routes) | ⚪ N/A | P3 |
 | TASK-UI-21 | `workflow.html` | `/workflow` (docs) | ⚪ N/A | P4 |
 
-> **Quick wins**: tất cả P1/P2 đã DONE — còn lại P3 polish + N/A.
+> **Trạng thái**: tất cả P1/P2/P3 chính đã 🟢 DONE — còn lại TASK-UI-20 (print templates) và TASK-UI-21 (workflow docs) đều ⚪ N/A.
 
 ---
 
@@ -104,7 +104,7 @@
   - [x] BE: `GET /public/payments/intent/{intent_id}` — polling endpoint, auto-expire khi quá hạn.
   - [x] FE: `BookingSuccess` rewrite theo mock, hiển thị VietQR card inline, polling intent mỗi 5s.
   - [x] FE: Cloudflare Turnstile trên bước 4 (StepConfirmation).
-- **Note**: Admin config số TK + số tiền → xem TASK-UI-19 (Settings/Clinic). VietQR bank details hiện hardcode trong `public_booking.py`; khi TASK-UI-19 xong sẽ đọc từ `clinic_settings`.
+- **Note**: VietQR bank details đọc từ `clinic_settings` (TASK-UI-19) qua `core/vietqr.py::get_bank_config(db)`, fallback `settings.VIETQR_*` env khi admin chưa save Settings → Clinic.
 
 ---
 
@@ -131,10 +131,10 @@
 - **Done**:
   - [x] FE: dark theme `bg-slate-900` khớp mock; layout `grid-cols-5` (3+2).
   - [x] FE: clock hiển thị `HH:mm:ss` + date; font-mono tabular-nums.
-  - [x] FE: marquee scroll thông báo (hardcode text; sẽ đọc từ clinic settings khi TASK-UI-19 xong).
+  - [x] FE: marquee scroll thông báo đọc từ `clinic_settings.marquee_text` (TASK-UI-19), fallback `DEFAULT_MARQUEE` khi chưa login / row chưa seed.
   - [x] FE: waiting list dark cards, amber highlight cho PRIORITY rows, max 7 rows.
   - [x] FE: footer QR check-in + pulse-dot "Live" indicator.
-- **Note**: Text marquee hardcode trong `MARQUEE_TEXT` constant; khi TASK-UI-19 (Settings) xong sẽ fetch từ `clinic_settings`. TTS optional — bỏ qua vì không có yêu cầu rõ ràng.
+- **Note**: TTS optional — bỏ qua vì không có yêu cầu rõ ràng.
 
 ---
 
@@ -391,25 +391,33 @@
 
 ---
 
-### TASK-UI-19 — Settings (5 sub-pages) [🟠 STUB]
+### TASK-UI-19 — Settings (5 sub-pages) [🟢 DONE]
+
 - **Mock**: `settings.html`
-- **Route**: `/dashboard/settings/{profile,clinic,users,services,notifications}` (hiện gộp tạm trong `/dashboard/system`)
-- **UI scope**: 5 sub-sections:
-  1. **Profile** — avatar + 4 fields + form đổi password.
-  2. **Clinic** — name/hotline/address/working_hours (7 ngày × 2 time inputs)/slot_duration/queue_prefix/VietQR account.
-  3. **Users** — table với role/status + CRUD + reset password.
-  4. **Services** — catalog (tên/desc/giá) cho line items hoá đơn.
-  5. **Notifications** — toggle SMS/Zalo/Email + API key + template với variables.
-- **API/DB scope**: Profile/password `/auth/me`, `/auth/change-password` (đã có). Users `/auth/users` (đã có). Cần thêm:
-  - Table `clinic_settings` (single-row key-value) + `GET/PATCH /settings/clinic`.
-  - Table `services` (id, name, description, price, is_active) + CRUD `/services`.
-  - Table `notification_config` + integration SMS/Zalo/Email + `GET/PATCH /settings/notifications`.
-- **Pending**:
-  - [ ] BE: 3 tables + alembic migration + 3 routers.
-  - [ ] BE: SMS/Zalo/Email adapter (provider-agnostic interface).
-  - [ ] FE: tách `/dashboard/system` thành 5 sub-routes hoặc tabs.
-  - [ ] FE: working hours editor 7 ngày; mask API key; sticky sidebar nav.
-  - [ ] FE+BE: **Clinic > VietQR** — admin nhập `bank_id`, `account_number`, `account_name` lưu vào `clinic_settings`; `public_booking.py::_get_bank_config()` đọc từ DB thay vì `settings.*`.
+- **Route**: `/dashboard/settings/{profile,clinic,users,services,notifications}`
+- **UI scope**: 5 sub-pages với sidebar nav 56px sticky-top.
+- **API/DB scope**: `PUT /auth/me`, `/auth/change-password`, `/auth/users/*` (đã có). Mới:
+  - Bảng `clinic_settings` single-row + `GET /settings/clinic` (staff) + `PATCH /settings/clinic` (admin).
+  - Bảng `services` + 4 endpoints CRUD `/services/*` (admin write, staff read).
+  - Bảng `notification_config` single-row + `GET/PATCH /settings/notifications` (admin only).
+- **Done**:
+  - [x] BE: 3 models mới (`ClinicSettings`/`Service`/`NotificationConfig`) + migration `d2e4f6a8b0c5_add_settings_tables` (idempotent), JSONB cho `working_hours`.
+  - [x] BE: helper `backend/core/clinic_settings.py` — `get_clinic_settings()` + `get_notification_config()` lazy fetch-or-create singleton row với defaults seed; `mask_secret()` trả "••••XXXX" cho API keys.
+  - [x] BE: `backend/routers/settings.py` — Clinic CRUD (read staff, write admin) + Notifications (admin-only). Audit log create/update; secrets masked trong audit thay vì plaintext.
+  - [x] BE: `backend/routers/services.py` — list (staff) / create-update (admin) / soft-delete via `is_active=False`.
+  - [x] BE: `PUT /auth/me` mới + schema `UserSelfUpdate` — user chỉ được sửa email về mình (không role/is_active/doctor_id).
+  - [x] BE: refactor `backend/core/vietqr.py::get_bank_config(db)` — đọc từ `clinic_settings` row, fallback `settings.VIETQR_*` env khi DB row trống. `public_booking.py` và `billing.py` đã pass `db`.
+  - [x] FE: `settingsAPI` / `servicesAPI` + 11 types trong `lib/api.ts`; `useClinicSettings/useUpdateClinicSettings/useNotificationConfig/useUpdateNotificationConfig/useServices/...` hooks trong `use-settings.ts`.
+  - [x] FE: `dashboard/settings/layout.tsx` — sticky sidebar 5 tabs với active state + lucide icons.
+  - [x] FE: **Profile** (`/dashboard/settings/profile`) — avatar gradient initial, form sửa email (chỉ field tự sửa được, username/role disabled), section đổi password.
+  - [x] FE: **Clinic** (`/dashboard/settings/clinic`) — name/hotline/address + working hours editor 7 ngày × 3 input (checkbox open + start/end time), slot duration + queue prefix + marquee_text textarea + VietQR fieldset (bank_id/account_number/account_name). Non-admin → fieldset disabled + amber banner read-only.
+  - [x] FE: **Users** (`/dashboard/settings/users`) — table 5 cột với 4 sub-modals (AddUserModal/EditUserModal/ResetPasswordModal/DeleteUserDialog). Non-admin → toàn page bị block bằng amber warning. Disable nút xoá khi user là chính mình.
+  - [x] FE: **Services** (`/dashboard/settings/services`) — table 5 cột + `ServiceFormModal` create/edit + `DeleteServiceDialog`. Inactive row opacity-60. Format VND.
+  - [x] FE: **Notifications** (`/dashboard/settings/notifications`) — 3 section (SMS/Zalo/Email) mỗi section có Toggle component custom + provider select + masked API key field (show `••••XXXX` nếu đã có, empty input = giữ nguyên) + template textarea với hint variables. Info banner xanh giải thích MVP chưa kết nối provider thật.
+  - [x] FE: TV Display (`/display/[doctorId]`) — đọc `marquee_text` từ clinic settings qua react-query, fallback `DEFAULT_MARQUEE` constant khi chưa login / settings row chưa seed.
+  - [x] FE: Header dropdown user menu — "Hồ sơ" → `/dashboard/settings/profile`, "Cài đặt" → `/dashboard/settings/clinic`. Sidebar item "Cài đặt" thay cho "Hệ thống cũ".
+  - [x] FE: route constants `ROUTES.SETTINGS/SETTINGS_PROFILE/SETTINGS_CLINIC`; query keys `qk.settings.clinic|notifications` + `qk.services.all|list`.
+- **Note**: Notifications là **stub interface** — toggle on/off + API key + template lưu DB nhưng chưa thực sự gửi tin nhắn. Khi tích hợp eSMS/Stringee/Zalo, swap `backend/core/notifications.py` (chưa tạo) 1 chỗ — config từ table sẽ được dùng ngay. SMTP credentials cho Email đã có sẵn trong `.env` (đang dùng cho password reset).
 
 ---
 

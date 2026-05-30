@@ -3,14 +3,14 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { queueAPI } from '@/lib/api'
+import { queueAPI, settingsAPI, type ClinicSettings } from '@/lib/api'
 import { useQueueWebSocket } from '@/hooks/use-queue-websocket'
 import { QRCodeSVG } from 'qrcode.react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { format } from 'date-fns'
 import { vi } from 'date-fns/locale'
 
-const MARQUEE_TEXT =
+const DEFAULT_MARQUEE =
   '📢 VUI LÒNG LẮNG NGHE GỌI TÊN VÀ CHUẨN BỊ HỒ SƠ Y TẾ  ·  Khi đến lượt, vui lòng vào phòng khám  ·  Mọi thắc mắc liên hệ quầy lễ tân  ·  '
 
 export default function RoomDisplayPage() {
@@ -29,6 +29,15 @@ export default function RoomDisplayPage() {
     queryFn: () => queueAPI.getRoomDisplay(doctorId),
     refetchOnWindowFocus: false,
   })
+
+  // Marquee text + clinic name from settings (falls back silently if not logged in / no permission)
+  const { data: clinic } = useQuery<ClinicSettings>({
+    queryKey: ['settings', 'clinic', 'tv-display'],
+    queryFn: () => settingsAPI.getClinic(),
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  const marqueeText = clinic?.marquee_text?.trim() || DEFAULT_MARQUEE
 
   if (isLoading) {
     return (
@@ -181,7 +190,7 @@ export default function RoomDisplayPage() {
         </span>
         <div className="flex-1 overflow-hidden">
           <span className="marquee text-3xl font-bold text-amber-200">
-            {MARQUEE_TEXT}
+            {marqueeText}
           </span>
         </div>
         <div className="flex items-center gap-3 shrink-0">

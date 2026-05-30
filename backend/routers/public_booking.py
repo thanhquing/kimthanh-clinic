@@ -278,7 +278,7 @@ async def create_booking(
     payment_intent = None
     if is_online:
         fee = doctor.consultation_fee or 0.0
-        bank_id, account_number, account_name = _get_bank_config()
+        bank_id, account_number, account_name = _get_bank_config(db)
         intent_id = _generate_intent_id()
         db_intent = PaymentIntent(
             intent_id=intent_id,

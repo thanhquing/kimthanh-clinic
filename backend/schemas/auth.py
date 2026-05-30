@@ -37,6 +37,11 @@ class UserUpdate(BaseModel):
     doctor_id: Optional[int] = None
 
 
+class UserSelfUpdate(BaseModel):
+    """Fields a user can change about themselves — never role/is_active/doctor_id."""
+    email: Optional[EmailStr] = None
+
+
 class User(UserBase):
     id: int
     is_active: bool

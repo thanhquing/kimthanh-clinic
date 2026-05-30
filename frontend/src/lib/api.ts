@@ -176,6 +176,27 @@ export const authAPI = {
     apiClient
       .get<{ total: number }>("/auth/audit-logs/count", { params })
       .then((res) => res.data as { total: number }),
+
+  updateMe: (data: { email?: string }): Promise<GeneratedUser> =>
+    apiClient.put<GeneratedUser>('/auth/me', data).then((res) => res.data as GeneratedUser),
+
+  changePassword: (data: { current_password: string; new_password: string }): Promise<null> =>
+    apiClient.post('/auth/change-password', data).then((res) => res.data as null),
+
+  listUsers: (params?: { skip?: number; limit?: number }): Promise<GeneratedUser[]> =>
+    apiClient.get<GeneratedUser[]>('/auth/users', { params }).then((res) => res.data as GeneratedUser[]),
+
+  createUser: (data: { username: string; email: string; password: string; role: string; doctor_id?: number | null }): Promise<GeneratedUser> =>
+    apiClient.post<GeneratedUser>('/auth/users', data).then((res) => res.data as GeneratedUser),
+
+  updateUser: (id: number, data: { username?: string; email?: string; role?: string; is_active?: boolean; doctor_id?: number | null }): Promise<GeneratedUser> =>
+    apiClient.put<GeneratedUser>(`/auth/users/${id}`, data).then((res) => res.data as GeneratedUser),
+
+  deleteUser: (id: number): Promise<null> =>
+    apiClient.delete(`/auth/users/${id}`).then((res) => res.data as null),
+
+  adminResetPassword: (id: number, data: { new_password: string }): Promise<null> =>
+    apiClient.post(`/auth/users/${id}/reset-password`, data).then((res) => res.data as null),
 };
 
 // ── Patients ─────────────────────────────────────────────────────────────────
@@ -847,3 +868,110 @@ export const leadsAPI = {
       .then((res) => res.data as LeadResponse);
   },
 };
+
+// ── Settings (TASK-UI-19) ────────────────────────────────────────────────────
+
+export interface WorkingHourDay {
+  open: boolean
+  start: string
+  end: string
+}
+
+export interface ClinicSettings {
+  name: string
+  hotline: string
+  address: string
+  working_hours: WorkingHourDay[]
+  slot_duration_minutes: number
+  queue_prefix: string
+  marquee_text: string
+  vietqr_bank_id: string
+  vietqr_account_number: string
+  vietqr_account_name: string
+  updated_at?: string | null
+}
+
+export type ClinicSettingsUpdate = Partial<ClinicSettings>
+
+export interface Service {
+  id: number
+  name: string
+  description?: string | null
+  price: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface ServiceCreate {
+  name: string
+  description?: string
+  price: number
+  is_active?: boolean
+}
+
+export type ServiceUpdate = Partial<ServiceCreate>
+
+export interface NotificationConfig {
+  sms_enabled: boolean
+  sms_provider?: string | null
+  sms_api_key_masked?: string | null
+  sms_sender_name?: string | null
+  sms_template_appointment: string
+
+  zalo_enabled: boolean
+  zalo_oa_id?: string | null
+  zalo_access_token_masked?: string | null
+  zalo_template_appointment: string
+
+  email_enabled: boolean
+  email_template_appointment_subject: string
+  email_template_appointment_body: string
+
+  updated_at?: string | null
+}
+
+export interface NotificationConfigUpdate {
+  sms_enabled?: boolean
+  sms_provider?: string
+  sms_api_key?: string
+  sms_sender_name?: string
+  sms_template_appointment?: string
+
+  zalo_enabled?: boolean
+  zalo_oa_id?: string
+  zalo_access_token?: string
+  zalo_template_appointment?: string
+
+  email_enabled?: boolean
+  email_template_appointment_subject?: string
+  email_template_appointment_body?: string
+}
+
+export const settingsAPI = {
+  getClinic: (): Promise<ClinicSettings> =>
+    apiClient.get<ClinicSettings>('/settings/clinic').then((res) => res.data as ClinicSettings),
+
+  updateClinic: (data: ClinicSettingsUpdate): Promise<ClinicSettings> =>
+    apiClient.patch<ClinicSettings>('/settings/clinic', data).then((res) => res.data as ClinicSettings),
+
+  getNotifications: (): Promise<NotificationConfig> =>
+    apiClient.get<NotificationConfig>('/settings/notifications').then((res) => res.data as NotificationConfig),
+
+  updateNotifications: (data: NotificationConfigUpdate): Promise<NotificationConfig> =>
+    apiClient.patch<NotificationConfig>('/settings/notifications', data).then((res) => res.data as NotificationConfig),
+}
+
+export const servicesAPI = {
+  list: (params?: { q?: string; is_active?: boolean }): Promise<Service[]> =>
+    apiClient.get<Service[]>('/services/', { params }).then((res) => res.data as Service[]),
+
+  create: (data: ServiceCreate): Promise<Service> =>
+    apiClient.post<Service>('/services/', data).then((res) => res.data as Service),
+
+  update: (id: number, data: ServiceUpdate): Promise<Service> =>
+    apiClient.put<Service>(`/services/${id}`, data).then((res) => res.data as Service),
+
+  delete: (id: number): Promise<null> =>
+    apiClient.delete(`/services/${id}`).then((res) => res.data as null),
+}

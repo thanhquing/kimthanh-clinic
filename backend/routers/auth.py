@@ -197,6 +197,34 @@ async def get_current_user_info(
     return R.ok(current_user)
 
 
+@router.put("/me", response_model=schemas.StandardResponse[schemas.User])
+async def update_current_user(
+    payload: schemas.UserSelfUpdate,
+    current_user: models.User = Depends(security.get_current_active_user),
+    db: Session = Depends(database.get_db),
+    request: Request = None,
+):
+    """Update fields a user is allowed to change about themselves (email only for now)."""
+    update_data = payload.model_dump(exclude_unset=True)
+    if not update_data:
+        return R.ok(current_user)
+
+    old_values = {k: getattr(current_user, k) for k in update_data.keys()}
+    for field, value in update_data.items():
+        setattr(current_user, field, value)
+    db.commit()
+    db.refresh(current_user)
+
+    try:
+        audit.AuditLogger.log_update(
+            db, current_user.id, "users", current_user.id, old_values, update_data, request
+        )
+    except Exception as exc:
+        logger.error("Audit logging failed for self-update: %s", exc)
+
+    return R.ok(current_user)
+
+
 @router.post("/users", response_model=schemas.StandardResponse[schemas.User], status_code=201)
 async def create_user(
     user_data: schemas.UserCreate,

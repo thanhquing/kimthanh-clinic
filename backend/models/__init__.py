@@ -7,6 +7,9 @@ from .medical_record import MedicalRecord
 from .lead import Lead
 from .drug import Drug
 from .doctor_shift import DoctorShift
+from .clinic_setting import ClinicSettings
+from .service import Service
+from .notification_config import NotificationConfig
 from backend.core.database import Base
 
 __all__ = [
@@ -43,6 +46,11 @@ __all__ = [
     # Catalog models
     "Drug",
     "DoctorShift",
+
+    # Settings models (TASK-UI-19)
+    "ClinicSettings",
+    "Service",
+    "NotificationConfig",
 
     "Base",
 ]

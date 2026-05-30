@@ -20,7 +20,7 @@ from .medical_record import (
     MedicalRecordBase, MedicalRecordCreate, MedicalRecord
 )
 from .auth import (
-    UserBase, UserCreate, UserUpdate, User,
+    UserBase, UserCreate, UserUpdate, UserSelfUpdate, User,
     Token, TokenData, LoginRequest, LoginResponse,
     ChangePasswordRequest, AdminResetPasswordRequest,
     PasswordResetRequest, PasswordResetConfirmRequest,
@@ -39,4 +39,10 @@ from .public_booking import (
     PublicDoctorResponse, TimeSlot, AvailableSlotsResponse,
     PublicBookingCreate, PublicBookingResponse,
     PaymentIntentResponse, AppointmentLookupResponse,
+)
+from .settings import (
+    WorkingHourDay,
+    ClinicSettingsRead, ClinicSettingsUpdate,
+    ServiceBase, ServiceCreate, ServiceUpdate, ServiceRead,
+    NotificationConfigRead, NotificationConfigUpdate,
 )

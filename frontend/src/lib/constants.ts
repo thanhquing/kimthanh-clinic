@@ -12,5 +12,8 @@ export const ROUTES = {
   CONSULTATION: '/dashboard/consultation',
   CHECKIN: '/dashboard/checkin',
   AUDIT_LOGS: '/dashboard/audit-logs',
+  SETTINGS: '/dashboard/settings',
+  SETTINGS_PROFILE: '/dashboard/settings/profile',
+  SETTINGS_CLINIC: '/dashboard/settings/clinic',
   BOOKING: '/booking',
 } as const

@@ -472,7 +472,7 @@ async def get_bill_vietqr(
             "vietqr_url": None,
         })
 
-    bank_id, account_number, account_name = get_bank_config()
+    bank_id, account_number, account_name = get_bank_config(db)
     memo = bill.bill_id
     return R.ok({
         "amount": outstanding,

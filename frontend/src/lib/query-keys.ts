@@ -75,4 +75,12 @@ export const qk = {
     doctors: (specialization?: string) => ['booking', 'doctors', specialization ?? ''] as const,
     slots: (doctorId: string, date: string) => ['booking', 'slots', doctorId, date] as const,
   },
+  settings: {
+    clinic: ['settings', 'clinic'] as const,
+    notifications: ['settings', 'notifications'] as const,
+  },
+  services: {
+    all: ['services'] as const,
+    list: (params?: Record<string, unknown>) => ['services', 'list', params ?? {}] as const,
+  },
 } as const

@@ -96,7 +96,7 @@ export function Sidebar() {
     { label: t('nav.inventory'), href: ROUTES.INVENTORY, icon: NAV_ICONS[6] },
     { label: t('nav.analytics'), href: ROUTES.ANALYTICS, icon: NAV_ICONS[7] },
     { label: t('nav.auditLogs'), href: ROUTES.AUDIT_LOGS, icon: NAV_ICONS[10] },
-    { label: t('nav.system'), href: ROUTES.SYSTEM, icon: NAV_ICONS[8] },
+    { label: 'Cài đặt', href: ROUTES.SETTINGS, icon: NAV_ICONS[8] },
   ];
 
   return (
