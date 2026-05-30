@@ -112,9 +112,9 @@ export default function ConsultationPage() {
         doctor_id: Number(doctorId),
         visit_date: format(new Date(), 'yyyy-MM-dd'),
         chief_complaint: form.chief_complaint || undefined,
-        diagnosis: form.diagnosis || undefined,
+        diagnosis: form.diagnosis,
         treatment_plan: form.treatment_plan || undefined,
-        prescription: formatPrescription(form.prescription) || undefined,
+        prescription_notes: formatPrescription(form.prescription) || undefined,
         notes: form.notes || undefined,
       })
     },

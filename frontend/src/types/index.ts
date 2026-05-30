@@ -206,8 +206,8 @@ export interface RecordCreate {
   doctor_id: number
   visit_date: string
   chief_complaint?: string
-  diagnosis?: string
+  diagnosis: string                  // BE: required (Field min_length=1)
   treatment_plan?: string
-  prescription?: string
+  prescription_notes?: string        // matches BE schema field name
   notes?: string
 }

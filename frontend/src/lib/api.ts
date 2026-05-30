@@ -615,6 +615,16 @@ export const drugsAPI = {
 
 // ── Medical Records ───────────────────────────────────────────────────────────
 
+export interface RecordSearchParams {
+  skip?: number
+  limit?: number
+  doctor_id?: number
+  patient_id?: number
+  q?: string
+  from?: string   // YYYY-MM-DD
+  to?: string     // YYYY-MM-DD
+}
+
 export const recordsAPI = {
   create: (data: RecordCreate): Promise<MedicalRecord> =>
     apiClient.post("/medical-records/", data).then((res) => res.data),
@@ -623,6 +633,29 @@ export const recordsAPI = {
     apiClient
       .get(`/medical-records/patient/${patientId}`)
       .then((res) => res.data),
+
+  list: (params?: RecordSearchParams): Promise<MedicalRecord[]> =>
+    apiClient
+      .get<MedicalRecord[]>('/medical-records/', { params })
+      .then((res) => res.data as MedicalRecord[]),
+
+  count: (params?: RecordSearchParams): Promise<{ total: number }> =>
+    apiClient
+      .get<{ total: number }>('/medical-records/count', { params })
+      .then((res) => res.data as { total: number }),
+
+  getById: (id: string | number): Promise<MedicalRecord> =>
+    apiClient
+      .get<MedicalRecord>(`/medical-records/${id}`)
+      .then((res) => res.data as MedicalRecord),
+
+  update: (id: string | number, data: RecordCreate): Promise<MedicalRecord> =>
+    apiClient
+      .put<MedicalRecord>(`/medical-records/${id}`, data)
+      .then((res) => res.data as MedicalRecord),
+
+  delete: (id: string | number): Promise<null> =>
+    apiClient.delete(`/medical-records/${id}`).then((res) => res.data as null),
 };
 
 // ── Queue ─────────────────────────────────────────────────────────────────────

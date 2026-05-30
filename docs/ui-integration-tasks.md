@@ -51,7 +51,7 @@
 | TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟢 DONE | P1 |
 | TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟢 DONE | P1 |
 | TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🟢 DONE | P1 |
-| TASK-UI-16 | `records.html` | `/dashboard/records` | 🟠 STUB | P2 |
+| TASK-UI-16 | `records.html` | `/dashboard/records` | 🟢 DONE | P2 |
 | TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟡 PARTIAL | P2 |
 | TASK-UI-18 | `audit-logs.html` | `/dashboard/audit-logs` | 🔴 MISSING | P3 |
 | TASK-UI-19 | `settings.html` | `/dashboard/settings/*` | 🟠 STUB | P2 |
@@ -329,16 +329,23 @@
 
 ---
 
-### TASK-UI-16 — Medical Records list [🟠 STUB]
+### TASK-UI-16 — Medical Records list [🟢 DONE]
+
 - **Mock**: `records.html`
-- **Route**: `/dashboard/records` (đang stub hardcoded 1247)
+- **Route**: `/dashboard/records`
 - **UI scope**: Header tổng số; filter (BS, search BN, date range); table 6 cột; modal view (read-only); modal edit; confirm delete.
-- **API/DB scope**: `POST /medical-records`, `GET /medical-records/patient/{patient_id}` (đã có). Thiếu: `GET /medical-records` (list + filter + pagination), `GET /{id}`, `PUT /{id}`, `DELETE /{id}`.
-- **Pending**:
-  - [ ] BE: CRUD đầy đủ + list endpoint với filter (doctor_id, q, from, to) + pagination.
-  - [ ] FE: rewrite bỏ stub, dùng react-query.
-  - [ ] FE: modal view có nút "In hồ sơ" (phụ thuộc TASK-UI-20).
-  - [ ] FE: edit modal warning audit.
+- **API/DB scope**: `POST /medical-records`, `GET /medical-records/patient/{patient_id}` (đã có). Mới: `GET /medical-records` (list + filter + pagination), `GET /medical-records/count`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` (admin).
+- **Done**:
+  - [x] BE: rewrite [routers/medical_records.py](backend/routers/medical_records.py) — `GET /medical-records?skip&limit&doctor_id&patient_id&q&from&to` với search trên diagnosis/chief_complaint/treatment_plan; `GET /medical-records/count` cho pagination; `GET/PUT /medical-records/{id}` (require_staff); `DELETE` (require_admin, hard-delete với warning "chỉ dùng khi nhập sai"); audit log create/update/delete đầy đủ.
+  - [x] FE: `recordsAPI.list/count/getById/update/delete` + interface `RecordSearchParams` trong `lib/api.ts`; query keys `qk.records.list|count|detail`.
+  - [x] **Bug fix**: phát hiện FE interface `RecordCreate` field tên `prescription` trong khi BE schema dùng `prescription_notes` — đã silently dropped khi consultation page save. Đổi FE → khớp BE; consultation page và records page edit form cùng dùng `prescription_notes`. `diagnosis` cũng đổi sang required (match BE `Field min_length=1`).
+  - [x] FE: rewrite `src/app/dashboard/records/page.tsx` bỏ stub hardcoded 1247 — header counter `Tổng cộng {total} hồ sơ` đọc từ `recordsAPI.count`.
+  - [x] FE: filter bar inline — doctor select (dynamic), search input (chẩn đoán/triệu chứng/kế hoạch), 2 date inputs (from/to), nút "Xoá bộ lọc"; reset page=1 mỗi khi filter đổi.
+  - [x] FE: table 6 cột — ngày khám mono, BN (resolve qua Map), BS (BS. {last} {first}), chẩn đoán truncate với tooltip, đếm dòng đơn thuốc, 3 action icons (Eye / Pencil / Trash2).
+  - [x] FE: pagination 15/trang với ‹ › buttons + "Trang N/M · X hồ sơ" — disable đúng state.
+  - [x] FE: `Modal` View read-only — show patient/doctor/date header + chief_complaint + diagnosis (blue) + treatment_plan + đơn thuốc parse line-by-line bullets + ghi chú + footer "Tạo lúc / Sửa lần cuối"; nút "In hồ sơ" trigger `window.print()` với `@media print` rule chỉ in modal dialog (ẩn body khác).
+  - [x] FE: `Modal` Edit — warning amber "Mọi thay đổi đều được ghi vào audit log"; form gồm visit_date + chief_complaint + diagnosis (required) + treatment_plan + prescription_notes (textarea mono mỗi dòng 1 thuốc) + notes; validation client-side chẩn đoán bắt buộc.
+  - [x] FE: `ConfirmDialog` danger Delete — message in đậm tên BN + ngày khám, lời nhắc "chỉ nên xoá khi nhập sai dữ liệu".
 
 ---
 

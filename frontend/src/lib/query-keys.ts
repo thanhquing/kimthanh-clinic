@@ -48,6 +48,9 @@ export const qk = {
   },
   records: {
     all: ['records'] as const,
+    list: (params?: Record<string, unknown>) => ['records', 'list', params ?? {}] as const,
+    count: (params?: Record<string, unknown>) => ['records', 'count', params ?? {}] as const,
+    detail: (id: string | number) => ['records', 'detail', String(id)] as const,
     byPatient: (patientId: string | number) => ['records', 'patient', String(patientId)] as const,
   },
   dashboard: {
