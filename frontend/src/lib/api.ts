@@ -546,6 +546,36 @@ interface ChartDataPoint {
   color?: string;
 }
 
+export interface FunnelPoint {
+  label: string
+  value: number
+  color: string
+}
+
+export interface RevenueByMethodPoint {
+  method: string
+  label: string
+  value: number
+  color: string
+}
+
+export interface TopDoctorPoint {
+  doctor_id: number
+  name: string
+  count: number
+}
+
+export interface RetentionCohort {
+  cohort_labels: string[]    // ["02/2026", "03/2026", …]
+  month_offsets: string[]    // ["M+1", "M+2", …]
+  matrix: number[][]         // cohorts × horizon, % values 0..100
+}
+
+export interface AnalyticsRangeParams {
+  from?: string  // YYYY-MM-DD
+  to?: string    // YYYY-MM-DD
+}
+
 export const analyticsAPI = {
   getPatientGrowth: (): Promise<ChartDataPoint[]> =>
     apiClient
@@ -571,6 +601,27 @@ export const analyticsAPI = {
     apiClient
       .get<ChartDataPoint[]>("/dashboard/analytics/age-distribution")
       .then((res) => res.data as ChartDataPoint[]),
+
+  // ── TASK-UI-17 — deep analytics ────────────────────────────────────────
+  getFunnel: (params?: AnalyticsRangeParams): Promise<FunnelPoint[]> =>
+    apiClient
+      .get<FunnelPoint[]>("/dashboard/analytics/funnel", { params })
+      .then((res) => res.data as FunnelPoint[]),
+
+  getRevenueByMethod: (params?: AnalyticsRangeParams): Promise<RevenueByMethodPoint[]> =>
+    apiClient
+      .get<RevenueByMethodPoint[]>("/dashboard/analytics/revenue-by-method", { params })
+      .then((res) => res.data as RevenueByMethodPoint[]),
+
+  getTopDoctors: (params?: AnalyticsRangeParams & { limit?: number }): Promise<TopDoctorPoint[]> =>
+    apiClient
+      .get<TopDoctorPoint[]>("/dashboard/analytics/top-doctors", { params })
+      .then((res) => res.data as TopDoctorPoint[]),
+
+  getRetentionCohort: (params?: { cohorts?: number; horizon?: number }): Promise<RetentionCohort> =>
+    apiClient
+      .get<RetentionCohort>("/dashboard/analytics/retention-cohort", { params })
+      .then((res) => res.data as RetentionCohort),
 };
 
 // ── Inventory ─────────────────────────────────────────────────────────────────

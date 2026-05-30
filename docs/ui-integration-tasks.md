@@ -52,7 +52,7 @@
 | TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟢 DONE | P1 |
 | TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🟢 DONE | P1 |
 | TASK-UI-16 | `records.html` | `/dashboard/records` | 🟢 DONE | P2 |
-| TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟡 PARTIAL | P2 |
+| TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟢 DONE | P2 |
 | TASK-UI-18 | `audit-logs.html` | `/dashboard/audit-logs` | 🔴 MISSING | P3 |
 | TASK-UI-19 | `settings.html` | `/dashboard/settings/*` | 🟠 STUB | P2 |
 | TASK-UI-20 | `print-templates.html` | `/print/*` (hidden routes) | ⚪ N/A | P3 |
@@ -349,16 +349,25 @@
 
 ---
 
-### TASK-UI-17 — Analytics [🟡 PARTIAL]
+### TASK-UI-17 — Analytics [🟢 DONE]
+
 - **Mock**: `analytics.html`
 - **Route**: `/dashboard/analytics`
 - **UI scope**: Date range + export CSV; 4 KPI; funnel; pie payment method; bar top doctors; cohort retention heatmap.
-- **API/DB scope**: `/dashboard/analytics/*` (patient-growth, revenue-trends, distributions — đã có). Thiếu: `GET /analytics/funnel`, `/revenue-by-method`, `/top-doctors`, `/retention-cohort`, `/export.csv`.
-- **Pending**:
-  - [ ] BE: 5 endpoints analytics chuyên sâu.
-  - [ ] FE: refactor từ `useState/useEffect` sang react-query.
-  - [ ] FE: heatmap component (custom SVG; Recharts không có sẵn).
-  - [ ] FE: CSV export (server-side hoặc client).
+- **API/DB scope**: `/dashboard/analytics/*` (patient-growth, revenue-trends, distributions — đã có). Mới: 4 endpoints analytics chuyên sâu.
+- **Done**:
+  - [x] BE: 4 endpoints mới trong [routers/dashboard.py](backend/routers/dashboard.py):
+    - `GET /dashboard/analytics/funnel?from&to` — 4 bước (Đã đặt → Xác nhận → Đã khám → Hoàn tất+thanh toán) join Bill qua appointment_id để đếm completed+paid.
+    - `GET /dashboard/analytics/revenue-by-method?from&to` — group payments theo `payment_method`, label VN ("Tiền mặt"/"Thẻ"/"Chuyển khoản"…), sort desc.
+    - `GET /dashboard/analytics/top-doctors?from&to&limit` — top N doctors by completed appointment count.
+    - `GET /dashboard/analytics/retention-cohort?cohorts&horizon` — cohort = patients whose first appointment fell in month X (subquery `MIN(scheduled_datetime) per patient_id`); cell = % cohort patients có appointment trong tháng M+N.
+    - Helper `_parse_range(from, to)` default trailing 30 days; `_month_bounds(d, offset)` xử lý month arithmetic.
+  - [x] FE: `analyticsAPI.getFunnel/getRevenueByMethod/getTopDoctors/getRetentionCohort` + interfaces (`FunnelPoint`, `RevenueByMethodPoint`, `TopDoctorPoint`, `RetentionCohort`) + 4 query keys `qk.dashboard.analytics.funnel|revenueByMethod|topDoctors|retentionCohort`.
+  - [x] FE: rewrite `src/app/dashboard/analytics/page.tsx` — refactor từ `useState/useEffect` sang react-query, dùng `useMemo` cho range params, 6 queries parallel (dashboard stats, billing stats, funnel, pie, top-doctors, retention).
+  - [x] FE: 4 KPI cards — Doanh thu tháng (từ `billingAPI.getStats.month_revenue`, format `fmtVNDShort` "248.5tr ₫"), Lịch hẹn kỳ (từ funnel[0]), Bệnh nhân tổng (từ dashboard.totalPatients), No-show rate (derive `(booked - completed) / booked * 100`).
+  - [x] FE: 4 chart components — `FunnelChart` (horizontal bars max-relative), `RevenuePieChart` (SVG donut với `stroke-dasharray pathLength=100`, legend 3 cols với % và VND), `TopDoctorsChart` (5-row bars), `RetentionHeatmap` (custom SVG/CSS grid với opacity `rgba(37,99,235, pct/100)`, "—" cho 0%, tooltip "Cohort X · M+N: Y% quay lại").
+  - [x] FE: CSV export client-side — `downloadCsv()` + `csvEscape()` helpers, dùng `Blob` + `URL.createObjectURL`, BOM `﻿` để Excel hiển thị Unicode đúng. Export đầy đủ 4 dataset (funnel, revenue-by-method, top-doctors, retention matrix).
+  - [x] FE: empty state graceful — mỗi card có `EmptyMsg` khi data rỗng (VD: "Chưa có thanh toán nào trong kỳ.") để dev DB chưa có data không bị crash.
 
 ---
 

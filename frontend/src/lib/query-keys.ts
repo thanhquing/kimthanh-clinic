@@ -61,6 +61,10 @@ export const qk = {
       departmentDistribution: ['dashboard', 'analytics', 'department-distribution'] as const,
       genderDistribution: ['dashboard', 'analytics', 'gender-distribution'] as const,
       ageDistribution: ['dashboard', 'analytics', 'age-distribution'] as const,
+      funnel: (params?: Record<string, unknown>) => ['dashboard', 'analytics', 'funnel', params ?? {}] as const,
+      revenueByMethod: (params?: Record<string, unknown>) => ['dashboard', 'analytics', 'revenue-by-method', params ?? {}] as const,
+      topDoctors: (params?: Record<string, unknown>) => ['dashboard', 'analytics', 'top-doctors', params ?? {}] as const,
+      retentionCohort: (params?: Record<string, unknown>) => ['dashboard', 'analytics', 'retention-cohort', params ?? {}] as const,
     },
   },
   queue: {

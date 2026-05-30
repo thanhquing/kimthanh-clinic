@@ -177,3 +177,238 @@ async def get_age_distribution(
     colors = ["#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4"]
     data = [{"label": label, "value": count, "color": colors[i % len(colors)]} for i, (label, count) in enumerate(groups.items())]
     return R.ok(data)
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# TASK-UI-17 — Deep analytics endpoints
+# ───────────────────────────────────────────────────────────────────────────────
+
+from datetime import timedelta as _timedelta
+from typing import Optional as _Optional
+from fastapi import Query as _Query
+from ..models.billing import Bill
+
+
+def _parse_range(from_d: _Optional[date], to_d: _Optional[date]) -> tuple[datetime, datetime]:
+    """Resolve a date range; defaults to the trailing 30 days when both ends are missing."""
+    today = date.today()
+    if not to_d:
+        to_d = today
+    if not from_d:
+        from_d = to_d - _timedelta(days=30)
+    return (
+        datetime.combine(from_d, datetime.min.time()),
+        datetime.combine(to_d, datetime.max.time()),
+    )
+
+
+@router.get("/analytics/funnel", response_model=StandardResponse[list])
+async def get_appointment_funnel(
+    from_date: _Optional[date] = _Query(None, alias="from"),
+    to_date: _Optional[date] = _Query(None, alias="to"),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Appointment lifecycle funnel: booked → confirmed → completed → completed+paid."""
+    start_dt, end_dt = _parse_range(from_date, to_date)
+
+    base = db.query(Appointment).filter(
+        Appointment.scheduled_datetime >= start_dt,
+        Appointment.scheduled_datetime <= end_dt,
+    )
+    total = base.count()
+    confirmed_or_better = base.filter(
+        Appointment.status.in_([
+            AppointmentStatusEnum.CONFIRMED,
+            AppointmentStatusEnum.IN_PROGRESS,
+            AppointmentStatusEnum.COMPLETED,
+        ])
+    ).count()
+    completed = base.filter(Appointment.status == AppointmentStatusEnum.COMPLETED).count()
+
+    # "completed + paid" = completed appointments whose linked bill is fully paid.
+    from ..models.billing import PaymentStatusEnum as _PSE
+    completed_paid = (
+        base.filter(Appointment.status == AppointmentStatusEnum.COMPLETED)
+        .join(Bill, Bill.appointment_id == Appointment.id)
+        .filter(Bill.payment_status == _PSE.PAID)
+        .count()
+    )
+
+    return R.ok([
+        {"label": "Đã đặt", "value": total, "color": "#2563EB"},
+        {"label": "Xác nhận", "value": confirmed_or_better, "color": "#3B82F6"},
+        {"label": "Đã khám", "value": completed, "color": "#60A5FA"},
+        {"label": "Hoàn tất + thanh toán", "value": completed_paid, "color": "#93C5FD"},
+    ])
+
+
+@router.get("/analytics/revenue-by-method", response_model=StandardResponse[list])
+async def get_revenue_by_method(
+    from_date: _Optional[date] = _Query(None, alias="from"),
+    to_date: _Optional[date] = _Query(None, alias="to"),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Revenue grouped by payment method (cash, card, bank_transfer, …)."""
+    start_dt, end_dt = _parse_range(from_date, to_date)
+
+    rows = (
+        db.query(Payment.payment_method, func.coalesce(func.sum(Payment.amount), 0.0).label("total"))
+        .filter(Payment.payment_date >= start_dt, Payment.payment_date <= end_dt)
+        .group_by(Payment.payment_method)
+        .order_by(func.sum(Payment.amount).desc())
+        .all()
+    )
+
+    palette = ["#16A34A", "#2563EB", "#F59E0B", "#8B5CF6", "#EF4444", "#0EA5E9"]
+    label_map = {
+        "cash": "Tiền mặt",
+        "card": "Thẻ",
+        "bank_transfer": "Chuyển khoản",
+        "insurance": "Bảo hiểm",
+        "check": "Séc",
+    }
+    data = [
+        {
+            "method": method,
+            "label": label_map.get(method, method),
+            "value": float(total),
+            "color": palette[i % len(palette)],
+        }
+        for i, (method, total) in enumerate(rows)
+    ]
+    return R.ok(data)
+
+
+@router.get("/analytics/top-doctors", response_model=StandardResponse[list])
+async def get_top_doctors(
+    from_date: _Optional[date] = _Query(None, alias="from"),
+    to_date: _Optional[date] = _Query(None, alias="to"),
+    limit: int = _Query(5, ge=1, le=20),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Top N doctors by completed appointment count in the range."""
+    start_dt, end_dt = _parse_range(from_date, to_date)
+
+    rows = (
+        db.query(
+            Doctor.id,
+            Doctor.first_name,
+            Doctor.last_name,
+            func.count(Appointment.id).label("count"),
+        )
+        .join(Appointment, Appointment.doctor_id == Doctor.id)
+        .filter(
+            Appointment.scheduled_datetime >= start_dt,
+            Appointment.scheduled_datetime <= end_dt,
+            Appointment.status == AppointmentStatusEnum.COMPLETED,
+        )
+        .group_by(Doctor.id, Doctor.first_name, Doctor.last_name)
+        .order_by(func.count(Appointment.id).desc())
+        .limit(limit)
+        .all()
+    )
+
+    data = [
+        {
+            "doctor_id": doctor_id,
+            "name": f"BS. {last} {first}".strip(),
+            "count": int(count),
+        }
+        for doctor_id, first, last, count in rows
+    ]
+    return R.ok(data)
+
+
+@router.get("/analytics/retention-cohort", response_model=StandardResponse[dict])
+async def get_retention_cohort(
+    cohorts: int = _Query(5, ge=1, le=12, description="Number of monthly cohorts to compute"),
+    horizon: int = _Query(6, ge=1, le=12, description="Number of follow-up months per cohort"),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Monthly cohort retention: for each cohort month, what % of patients returned in each
+    follow-up month? Cohort = patients whose first appointment fell in month X.
+
+    Cells are returned as a 2D array of percentages (0..100) — top row is the most recent
+    full cohort (current month is excluded since it's still in-progress).
+    """
+    today = date.today()
+    # Start from previous month so each cohort has at least one full follow-up window.
+    first_of_current = date(today.year, today.month, 1)
+    cohort_starts: list[date] = []
+    y, m = first_of_current.year, first_of_current.month
+    for _ in range(cohorts):
+        # step back one month
+        m -= 1
+        if m == 0:
+            m = 12
+            y -= 1
+        cohort_starts.append(date(y, m, 1))
+    cohort_starts.reverse()  # oldest first
+
+    def _month_bounds(d: date, offset: int) -> tuple[datetime, datetime]:
+        ny, nm = d.year, d.month + offset
+        while nm > 12:
+            nm -= 12
+            ny += 1
+        while nm < 1:
+            nm += 12
+            ny -= 1
+        start = date(ny, nm, 1)
+        ey, em = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+        return (
+            datetime.combine(start, datetime.min.time()),
+            datetime.combine(date(ey, em, 1), datetime.min.time()),
+        )
+
+    cohort_labels: list[str] = []
+    matrix: list[list[float]] = []
+
+    for cohort_start in cohort_starts:
+        cohort_start_dt, cohort_end_dt = _month_bounds(cohort_start, 0)
+        # Cohort = patients whose first-ever appointment landed in this month.
+        # Subquery: each patient's earliest scheduled_datetime.
+        first_appt = (
+            db.query(
+                Appointment.patient_id,
+                func.min(Appointment.scheduled_datetime).label("first_dt"),
+            )
+            .group_by(Appointment.patient_id)
+            .subquery()
+        )
+        cohort_patients = [
+            r[0]
+            for r in db.query(first_appt.c.patient_id)
+            .filter(first_appt.c.first_dt >= cohort_start_dt, first_appt.c.first_dt < cohort_end_dt)
+            .all()
+        ]
+        cohort_size = len(cohort_patients)
+        cohort_labels.append(cohort_start.strftime("%m/%Y"))
+        if cohort_size == 0:
+            matrix.append([0.0] * horizon)
+            continue
+
+        row: list[float] = []
+        for offset in range(1, horizon + 1):
+            fu_start_dt, fu_end_dt = _month_bounds(cohort_start, offset)
+            returned = (
+                db.query(func.count(func.distinct(Appointment.patient_id)))
+                .filter(
+                    Appointment.patient_id.in_(cohort_patients),
+                    Appointment.scheduled_datetime >= fu_start_dt,
+                    Appointment.scheduled_datetime < fu_end_dt,
+                )
+                .scalar()
+                or 0
+            )
+            row.append(round(returned / cohort_size * 100, 1))
+        matrix.append(row)
+
+    return R.ok({
+        "cohort_labels": cohort_labels,                                # ["02/2026", "03/2026", …]
+        "month_offsets": [f"M+{i + 1}" for i in range(horizon)],       # ["M+1", "M+2", …]
+        "matrix": matrix,                                              # cohorts × horizon, % values
+    })
