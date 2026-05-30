@@ -531,28 +531,35 @@ async def delete_appointment(
     return R.ok()
 
 
+from pydantic import BaseModel as _BaseModel
+
+
+class _AppointmentStatusBody(_BaseModel):
+    status: AppointmentStatusEnum
+
+
 @router.put("/{appointment_id}/status", response_model=schemas.StandardResponse[schemas.Appointment])
 async def update_appointment_status(
     appointment_id: int,
-    new_status: AppointmentStatusEnum,
+    payload: _AppointmentStatusBody,
     current_user: models.User = Depends(auth.require_staff),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
-    """Update appointment status."""
+    """Update appointment status. Accepts ``{ "status": "<enum value>" }`` JSON body."""
     appointment = db.query(models.Appointment).filter(models.Appointment.id == appointment_id).first()
     if not appointment:
         return R.empty()
 
     old_status = appointment.status
-    appointment.status = new_status
+    appointment.status = payload.status
     db.commit()
     db.refresh(appointment)
 
     try:
         audit.AuditLogger.log_update(
             db, current_user.id, "appointments", appointment.id,
-            {"status": old_status.value}, {"status": new_status.value}, request,
+            {"status": old_status.value}, {"status": payload.status.value}, request,
         )
     except Exception as exc:
         logger.error("Audit logging failed for appointments: %s", exc)

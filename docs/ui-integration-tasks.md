@@ -48,7 +48,7 @@
 | TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🟢 DONE | P1 |
 | TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟢 DONE | P2 |
 | TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🟢 DONE | P2 |
-| TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟡 PARTIAL | P1 |
+| TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟢 DONE | P1 |
 | TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟡 PARTIAL | P1 |
 | TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🔴 MISSING | P1 |
 | TASK-UI-16 | `records.html` | `/dashboard/records` | 🟠 STUB | P2 |
@@ -268,15 +268,22 @@
 
 ---
 
-### TASK-UI-13 — Appointments list [🟡 PARTIAL]
+### TASK-UI-13 — Appointments list [🟢 DONE]
+
 - **Mock**: `appointments.html`
 - **Route**: `/dashboard/appointments`
 - **UI scope**: Toggle List/Calendar tuần; filter bar; table 8 cột; calendar grid; modal tạo/sửa; action menu (confirm/check-in/reschedule/cancel).
-- **API/DB scope**: `GET /appointments`, `POST`, `PUT`, `PUT /{id}/status`, `GET /calendar/{doctor_id}`, `GET /conflicts/check` (đã có). SMS confirm phụ thuộc TASK-UI-19 notification.
-- **Pending**:
-  - [ ] FE: verify/implement Calendar view toggle.
-  - [ ] FE: action menu map từng action sang `PUT /{id}/status`.
-  - [ ] FE: tạo lịch xong → trigger SMS (sau khi TASK-UI-19 xong).
+- **API/DB scope**: `GET /appointments`, `POST`, `PUT`, `PUT /{id}/status` (đã chuyển sang JSON body `{status}`), `POST /{id}/check-in` (TASK-UI-07), `GET /conflicts/check`.
+- **Done**:
+  - [x] BE: `PUT /appointments/{id}/status` chuyển từ query-param `new_status` sang JSON body `{ "status": "<enum>" }` để khớp với FE axios pattern; audit log + envelope không đổi.
+  - [x] FE: rewrite `src/app/dashboard/appointments/page.tsx` bỏ Card layout cũ, theo đúng mock — header 2-line + toggle List/Calendar bg-slate-900 + nút "Lịch hẹn mới".
+  - [x] FE: filter bar inline — select doctor (dynamic từ `useDoctorList`), select status (7 options), 2 date inputs (`start_date`/`end_date`), nút "Xoá bộ lọc". Filter params đi thẳng vào `useAppointmentList(params)`.
+  - [x] FE: list view — table 8 cột (Mã / BN / BS / Thời gian / Kênh / STT / Trạng thái / actions), tên BN+BS resolve qua `Map` từ `usePatientList`/`useDoctorList`, badge status 6 màu, ô Kênh chip xám.
+  - [x] FE: `RowActions` dùng `DropdownMenu` Radix — Xem bệnh nhân / Chỉnh sửa / Xác nhận (chỉ khi `scheduled`) / Check-in (cấp STT, ẩn nếu đã `check_in_time`) / Dời lịch / Huỷ (red) — terminal states (completed/cancelled/no_show) tự ẩn các action không hợp lệ.
+  - [x] FE: calendar view — week navigator `‹ {weekLabel} ›` + "Tuần này"; grid 8 cột × 18 rows (07:00-17:00 step 30min, bỏ giờ trưa); ô có appointment hiện badge STT bg-blue-600 hoặc bg-amber-500 nếu `queue_type='PRIORITY'`; click ô mở edit modal.
+  - [x] FE: `Modal` + `AppointmentForm` cho Add/Edit; `ConfirmDialog` danger cho Huỷ — wire `appointmentsAPI.updateStatus({id, status: 'cancelled'})` + invalidate cache.
+  - [x] FE: dùng `react-hot-toast` + `getApiErrorMessage` xuyên suốt; check-in success toast hiển thị queue_number trả về.
+- **Note**: SMS trigger khi tạo lịch / huỷ vẫn pending — phụ thuộc TASK-UI-19 (notifications adapter). Action menu hiện chỉ trigger toast, không gọi gateway.
 
 ---
 
