@@ -12,6 +12,7 @@ from backend.core import responses as R
 from backend.exceptions import AppError
 from backend import audit
 from backend.core.security import generate_bill_id, generate_payment_id
+from backend.core.vietqr import build_vietqr_url, get_bank_config
 from backend.models.billing import PaymentStatusEnum
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -433,4 +434,108 @@ async def get_billing_stats(
         "outstanding": float(outstanding_total),
         "today_paid": float(today_paid),
         "month_count": int(month_count),
+    })
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# TASK-UI-15 — Bill detail VietQR + payment status polling
+# ───────────────────────────────────────────────────────────────────────────────
+
+
+@router.get("/bills/{bill_id}/vietqr", response_model=schemas.StandardResponse[dict])
+async def get_bill_vietqr(
+    bill_id: int,
+    current_user: models.User = Depends(auth.require_receptionist),
+    db: Session = Depends(database.get_db),
+):
+    """Build a VietQR URL for the outstanding amount of a bill.
+
+    The QR is composed live from ``clinic_settings``-style bank config + bill memo
+    (``bill_id`` is used as the transfer description so the bank statement
+    reconciles by bill code). No DB row is persisted — the bill itself is the
+    source of truth for ``paid_amount`` / ``payment_status``.
+    """
+    bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
+    if not bill:
+        return R.empty()
+
+    outstanding = float(bill.total_amount or 0.0) - float(bill.paid_amount or 0.0)
+    if outstanding <= 0:
+        # Nothing to collect — return nulls so the FE can render the "fully paid" state.
+        return R.ok({
+            "amount": 0.0,
+            "outstanding": 0.0,
+            "bank_id": None,
+            "account_number": None,
+            "account_name": None,
+            "memo": bill.bill_id,
+            "vietqr_url": None,
+        })
+
+    bank_id, account_number, account_name = get_bank_config()
+    memo = bill.bill_id
+    return R.ok({
+        "amount": outstanding,
+        "outstanding": outstanding,
+        "bank_id": bank_id,
+        "account_number": account_number,
+        "account_name": account_name,
+        "memo": memo,
+        "vietqr_url": build_vietqr_url(bank_id, account_number, outstanding, memo, account_name),
+    })
+
+
+@router.get("/bills/{bill_id}/payment-status", response_model=schemas.StandardResponse[dict])
+async def get_bill_payment_status(
+    bill_id: int,
+    current_user: models.User = Depends(auth.require_receptionist),
+    db: Session = Depends(database.get_db),
+):
+    """Lightweight polling endpoint — returns just the status / paid amount / outstanding.
+
+    Frontend uses this on a 5-second interval while the VietQR card is open. Once a
+    receptionist records the bank transfer via the existing ``POST /billing/bills/{id}/payments``
+    flow (or an admin updates the bill), the next poll picks up the new state and the
+    UI swaps to the "paid" view automatically.
+    """
+    bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
+    if not bill:
+        return R.empty()
+
+    total = float(bill.total_amount or 0.0)
+    paid = float(bill.paid_amount or 0.0)
+    return R.ok({
+        "bill_id": bill.bill_id,
+        "payment_status": bill.payment_status.value,
+        "total_amount": total,
+        "paid_amount": paid,
+        "outstanding": max(total - paid, 0.0),
+        "updated_at": bill.updated_at.isoformat() if bill.updated_at else None,
+    })
+
+
+@router.post("/bills/{bill_id}/email", response_model=schemas.StandardResponse[dict])
+async def email_bill_to_patient(
+    bill_id: int,
+    current_user: models.User = Depends(auth.require_receptionist),
+    db: Session = Depends(database.get_db),
+):
+    """Send the bill PDF link by email.
+
+    Currently a stub: logs the intent and returns ``sent=False`` with an explanatory
+    message. Real SMTP/SendGrid dispatch lands with TASK-UI-19 (Settings → Notifications).
+    """
+    bill = db.query(models.Bill).filter(models.Bill.id == bill_id).first()
+    if not bill:
+        return R.empty()
+
+    target_email = getattr(bill.patient, "email", None) if bill.patient else None
+    logger.info(
+        "Bill email requested by user %s for bill %s (target=%s) — provider not configured",
+        current_user.id, bill.bill_id, target_email or "<none>",
+    )
+    return R.ok({
+        "sent": False,
+        "target_email": target_email,
+        "reason": "Email provider chưa được cấu hình (chờ TASK-UI-19).",
     })

@@ -475,6 +475,21 @@ export const billingAPI = {
     apiClient
       .get<BillingStats>("/billing/stats")
       .then((res) => res.data as BillingStats),
+
+  getVietQR: (billId: string | number): Promise<BillVietQR> =>
+    apiClient
+      .get<BillVietQR>(`/billing/bills/${billId}/vietqr`)
+      .then((res) => res.data as BillVietQR),
+
+  getPaymentStatus: (billId: string | number): Promise<BillPaymentStatus> =>
+    apiClient
+      .get<BillPaymentStatus>(`/billing/bills/${billId}/payment-status`)
+      .then((res) => res.data as BillPaymentStatus),
+
+  emailBill: (billId: string | number): Promise<BillEmailResult> =>
+    apiClient
+      .post<BillEmailResult>(`/billing/bills/${billId}/email`)
+      .then((res) => res.data as BillEmailResult),
 };
 
 export interface BillingStats {
@@ -482,6 +497,31 @@ export interface BillingStats {
   outstanding: number
   today_paid: number
   month_count: number
+}
+
+export interface BillVietQR {
+  amount: number
+  outstanding: number
+  bank_id: string | null
+  account_number: string | null
+  account_name: string | null
+  memo: string
+  vietqr_url: string | null
+}
+
+export interface BillPaymentStatus {
+  bill_id: string
+  payment_status: 'pending' | 'paid' | 'partial' | 'cancelled'
+  total_amount: number
+  paid_amount: number
+  outstanding: number
+  updated_at: string | null
+}
+
+export interface BillEmailResult {
+  sent: boolean
+  target_email: string | null
+  reason?: string | null
 }
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────

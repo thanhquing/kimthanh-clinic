@@ -50,7 +50,7 @@
 | TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🟢 DONE | P2 |
 | TASK-UI-13 | `appointments.html` | `/dashboard/appointments` | 🟢 DONE | P1 |
 | TASK-UI-14 | `billing.html` | `/dashboard/billing` | 🟢 DONE | P1 |
-| TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🔴 MISSING | P1 |
+| TASK-UI-15 | `bill-detail.html` | `/dashboard/billing/[id]` | 🟢 DONE | P1 |
 | TASK-UI-16 | `records.html` | `/dashboard/records` | 🟠 STUB | P2 |
 | TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟡 PARTIAL | P2 |
 | TASK-UI-18 | `audit-logs.html` | `/dashboard/audit-logs` | 🔴 MISSING | P3 |
@@ -307,18 +307,25 @@
 
 ---
 
-### TASK-UI-15 — Bill detail + VietQR [🔴 MISSING]
+### TASK-UI-15 — Bill detail + VietQR [🟢 DONE]
+
 - **Mock**: `bill-detail.html`
 - **Route**: `/dashboard/billing/[id]`
 - **UI scope**: Status badge + outstanding; nút In / PDF / Email; patient/appointment info; line items table; payment history sidebar + "+ Thu"; VietQR card với pulse "Đang chờ thanh toán".
-- **API/DB scope**: `GET /billing/bills/{id}`, `/{id}/payments`, `POST /{id}/payments` (đã có). Cần thêm: `GET /billing/bills/{id}/pdf`, `POST /billing/bills/{id}/email`, `GET /billing/bills/{id}/vietqr`, webhook `POST /billing/webhooks/payment` hoặc polling `GET /billing/bills/{id}/payment-status`.
-- **Pending**:
-  - [ ] BE: PDF gen (`weasyprint` hoặc HTML → PDF via gateway).
-  - [ ] BE: email dispatch (SMTP / SendGrid) + template.
-  - [ ] BE: VietQR string + image gen, table `payment_intents` để track.
-  - [ ] BE: webhook hoặc polling endpoint cập nhật status khi BN quét QR.
-  - [ ] FE: page + VietQR component + polling hook.
-  - [ ] FE: modal "+ Thu" POST payment; print qua `window.print()`.
+- **API/DB scope**: `GET /billing/bills/{id}`, `/{id}/payments`, `POST /{id}/payments` (đã có). Mới: `GET /billing/bills/{id}/vietqr` + `GET /billing/bills/{id}/payment-status` + `POST /billing/bills/{id}/email` (stub).
+- **Done**:
+  - [x] BE: factor VietQR URL builder ra `backend/core/vietqr.py` để share giữa public_booking (TASK-UI-03) và billing — `build_vietqr_url()` + `get_bank_config()` đọc từ `settings.VIETQR_*` (sẽ chuyển sang `clinic_settings` khi TASK-UI-19 xong).
+  - [x] BE: `GET /billing/bills/{id}/vietqr` — compose URL live từ outstanding amount + bill_id làm memo (không tạo bảng `payment_intents` riêng vì Bill đã là source of truth cho `paid_amount`/`payment_status`).
+  - [x] BE: `GET /billing/bills/{id}/payment-status` — polling endpoint lightweight, trả về `{payment_status, paid_amount, outstanding, updated_at}`. Khi receptionist record payment qua `POST /payments` (hoặc admin update bill), poll tiếp theo pick up state mới.
+  - [x] BE: `POST /billing/bills/{id}/email` — stub: log intent + trả về `sent=false` với reason "Email provider chưa được cấu hình (chờ TASK-UI-19)". Real SMTP/SendGrid integration land với TASK-UI-19.
+  - [x] FE: `src/app/dashboard/billing/[id]/page.tsx` — header với mã HĐ font-mono + badge status 4 màu + dòng "Còn nợ" rose (hoặc "Đã thanh toán đủ" emerald); 3 action buttons (In / PDF / Email) với loading state.
+  - [x] FE: layout 2/3 + 1/3 — left: patient/appointment info card (fetch riêng qua `useQuery` patient + appointment), line items table với tfoot tạm tính/VAT/giảm giá/tổng cộng; right: payment history list + VietQR card.
+  - [x] FE: VietQR card — fetch `billingAPI.getVietQR()`, render `<img src={vietqr_url}>` của vietqr.io, hiển thị bank/account/memo + pulse dot "Đang chờ thanh toán"; chỉ hiện khi `outstanding > 0` và status != cancelled.
+  - [x] FE: polling `billingAPI.getPaymentStatus()` mỗi 5s (chỉ khi enabled). Khi polled status khác cached bill → invalidate `bills.detail/payments/stats` để UI swap sang state mới mà không cần reload.
+  - [x] FE: `Modal` "Thu tiền" reuse `CollectPaymentForm` (pre-fill amount = outstanding, max validation, 5 payment methods). Wire `billingAPI.createPayment` + invalidate đủ bộ cache (detail/payments/paymentStatus/stats/list).
+  - [x] FE: print stylesheet `@media print { .no-print: hidden, main padding 0, body bg white }` — buttons + back link ẩn khi in; "In" và "PDF" đều mở `window.print()` (browser print → save as PDF).
+  - [x] FE: `billingAPI.getVietQR/getPaymentStatus/emailBill` + interfaces `BillVietQR`/`BillPaymentStatus`/`BillEmailResult` trong `lib/api.ts`; query keys `qk.bills.vietqr|paymentStatus`.
+- **Note**: PDF "thật" (server-side weasyprint) và Email "thật" (SMTP/SendGrid) phụ thuộc TASK-UI-19 (Settings → Notifications). Hiện PDF dùng `window.print()` (đủ cho most clinic), Email là stub log. Webhook gateway cũng chưa có — polling đủ cho UX khi receptionist gõ tay payment vào.
 
 ---
 

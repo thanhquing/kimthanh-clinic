@@ -15,8 +15,6 @@ import secrets
 from fastapi import APIRouter, Depends, Query, Request, Path
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
-from urllib.parse import quote
-
 from backend import models
 from backend.core.database import get_db
 from backend.core import error_codes as E
@@ -55,13 +53,7 @@ def _generate_intent_id() -> str:
     return "PI-" + secrets.token_hex(6).upper()
 
 
-def _build_vietqr_url(bank_id: str, account_number: str, amount: float, memo: str, account_name: str) -> str:
-    return (
-        f"https://img.vietqr.io/image/{bank_id}-{account_number}-print.png"
-        f"?amount={int(amount)}"
-        f"&addInfo={quote(memo)}"
-        f"&accountName={quote(account_name)}"
-    )
+from backend.core.vietqr import build_vietqr_url, get_bank_config as _get_bank_config
 
 
 def _intent_to_response(intent: PaymentIntent) -> PaymentIntentResponse:
@@ -74,17 +66,12 @@ def _intent_to_response(intent: PaymentIntent) -> PaymentIntentResponse:
         account_name=intent.account_name,
         memo=intent.memo,
         status=intent.status.value,
-        vietqr_url=_build_vietqr_url(
+        vietqr_url=build_vietqr_url(
             intent.bank_id, intent.account_number,
             intent.amount, intent.memo, intent.account_name,
         ),
         expires_at=intent.expires_at,
     )
-
-
-def _get_bank_config() -> tuple[str, str, str]:
-    """Read bank config from settings (will later read from clinic_settings DB row)."""
-    return settings.VIETQR_BANK_ID, settings.VIETQR_ACCOUNT_NUMBER, settings.VIETQR_ACCOUNT_NAME
 
 router = APIRouter(prefix="/public", tags=["Public Booking"])
 

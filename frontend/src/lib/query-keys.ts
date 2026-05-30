@@ -38,6 +38,8 @@ export const qk = {
     detail: (id: string | number) => ['bills', 'detail', String(id)] as const,
     payments: (id: string | number) => ['bills', 'detail', String(id), 'payments'] as const,
     stats: ['bills', 'stats'] as const,
+    vietqr: (id: string | number) => ['bills', 'detail', String(id), 'vietqr'] as const,
+    paymentStatus: (id: string | number) => ['bills', 'detail', String(id), 'payment-status'] as const,
   },
   inventory: {
     all: ['inventory'] as const,
