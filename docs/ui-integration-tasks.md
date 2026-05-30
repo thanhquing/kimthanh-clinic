@@ -44,7 +44,7 @@
 | TASK-UI-06 | `dashboard.html` | `/dashboard` | 🟢 DONE | P3 |
 | TASK-UI-07 | `checkin.html` | `/dashboard/checkin` | 🟢 DONE | P1 |
 | TASK-UI-08 | `consultation.html` | `/dashboard/consultation` | 🟢 DONE | P1 |
-| TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟡 PARTIAL | P1 |
+| TASK-UI-09 | `patients.html` | `/dashboard/patients` | 🟢 DONE | P1 |
 | TASK-UI-10 | `patient-detail.html` | `/dashboard/patients/[id]` | 🔴 MISSING | P1 |
 | TASK-UI-11 | `doctors.html` | `/dashboard/doctors` | 🟡 PARTIAL | P2 |
 | TASK-UI-12 | `doctor-detail.html` | `/dashboard/doctors/[id]` | 🔴 MISSING | P2 |
@@ -191,16 +191,24 @@
 
 ---
 
-### TASK-UI-09 — Patients list [🟡 PARTIAL]
+### TASK-UI-09 — Patients list [🟢 DONE]
+
 - **Mock**: `patients.html`
 - **Route**: `/dashboard/patients`
 - **UI scope**: 4 KPI; filter bar (search, gender, age, has_allergy); table 7 cột với avatar; pagination.
-- **API/DB scope**: `GET /patients`, `POST /patients`, `PUT /patients/{id}`, `DELETE`, `GET /patients/search/advanced` (đã có). KPIs derive từ list hoặc thêm `GET /patients/stats`.
-- **Pending**:
-  - [ ] FE: wire `showAddModal` + tách `PatientForm` component.
-  - [ ] FE: filter "Có dị ứng" checkbox; KPI cards 4 ô theo mock.
-  - [ ] FE: click row → `/dashboard/patients/[id]` (TASK-UI-10).
-  - [ ] BE (optional): `GET /patients/stats` để KPI nhanh.
+- **API/DB scope**: `GET /patients`, `POST /patients`, `PUT /patients/{id}`, `DELETE`, `GET /patients/search/advanced`, `GET /patients/stats`.
+- **Done**:
+  - [x] BE: `GET /patients/stats` trả về `{total, new_this_week, active, with_allergies}` — active = đã có appointment trong 90 ngày qua.
+  - [x] FE: `patientsAPI.getStats()` + `usePatientStats()` hook + `qk.patients.stats` key; fallback derive từ list nếu BE 403/lỗi.
+  - [x] FE: rewrite trang theo mock — header 2 dòng (title + subtitle "Quản lý hồ sơ và lịch sử khám") + nút "+ Thêm bệnh nhân" góc phải.
+  - [x] FE: 4 KPI cards icon-bên-trái (Users/UserPlus/Activity/AlertTriangle) — bỏ hardcoded `+12%`/`+8%`/`+15%`.
+  - [x] FE: filter bar inline 1 row — search + gender select + age range select + checkbox "Có dị ứng". Reset page=1 mỗi khi filter đổi.
+  - [x] FE: table 7 cột — avatar tròn gradient (initial từ last+first), tên + SĐT, tuổi · giới, nhóm máu, BHYT, ngày tạo, badge dị ứng, 3 action icons.
+  - [x] FE: click row → `router.push('/dashboard/patients/{id}')` (target TASK-UI-10 sẽ làm sau).
+  - [x] FE: pagination 15/trang, max 5 page buttons, ‹ › nút prev/next disable đúng state.
+  - [x] FE: `<Modal>` + `<ConfirmDialog>` primitive trong `components/ui/modal.tsx` — backdrop click + Escape đóng, body scroll lock, animate-fade/scale.
+  - [x] FE: Add/Edit modal dùng lại `PatientForm` đã có; toast `react-hot-toast` + `getApiErrorMessage` cho error.
+  - [x] FE: Delete confirm dialog danger variant — message in đậm tên bệnh nhân, loading spinner trong nút khi xoá.
 
 ---
 

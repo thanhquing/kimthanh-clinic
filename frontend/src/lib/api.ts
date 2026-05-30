@@ -137,6 +137,13 @@ export const authAPI = {
 
 // ── Patients ─────────────────────────────────────────────────────────────────
 
+export interface PatientStats {
+  total: number
+  new_this_week: number
+  active: number
+  with_allergies: number
+}
+
 export const patientsAPI = {
   getAll: (params?: PatientSearchParams): Promise<Patient[]> =>
     apiClient.get('/patients/', { params }).then((res) => res.data),
@@ -152,6 +159,9 @@ export const patientsAPI = {
 
   delete: (id: string | number): Promise<null> =>
     apiClient.delete(`/patients/${id}`).then((res) => res.data),
+
+  getStats: (): Promise<PatientStats> =>
+    apiClient.get<PatientStats>('/patients/stats').then((res) => res.data as PatientStats),
 }
 
 // ── Doctors ──────────────────────────────────────────────────────────────────

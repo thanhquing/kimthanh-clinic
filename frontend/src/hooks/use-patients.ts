@@ -1,4 +1,5 @@
-import { patientsAPI } from '@/lib/api'
+import { useQuery } from '@tanstack/react-query'
+import { patientsAPI, type PatientStats } from '@/lib/api'
 import { qk } from '@/lib/query-keys'
 import type {
   Patient,
@@ -18,3 +19,11 @@ export const usePatient = hooks.useDetail
 export const useCreatePatient = hooks.useCreate
 export const useUpdatePatient = hooks.useUpdate
 export const useDeletePatient = hooks.useDelete
+
+export function usePatientStats() {
+  return useQuery<PatientStats>({
+    queryKey: qk.patients.stats,
+    queryFn: () => patientsAPI.getStats(),
+    staleTime: 60_000,
+  })
+}

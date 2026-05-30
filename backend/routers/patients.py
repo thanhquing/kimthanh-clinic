@@ -1,9 +1,9 @@
 import logging
 from typing import List, Optional
-from datetime import date
+from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Request, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, func, and_
 from backend import models, schemas
 from backend.core import database
 from backend.core import security as auth
@@ -115,6 +115,48 @@ async def advanced_patient_search(
             query = query.filter(models.Patient.allergies.is_(None))
 
     return R.ok(query.offset(skip).limit(limit).all())
+
+
+@router.get("/stats", response_model=schemas.StandardResponse[dict])
+async def get_patient_stats(
+    current_user: models.User = Depends(auth.require_staff),
+    db: Session = Depends(database.get_db),
+):
+    """Get KPI stats for patients list page: total, new_this_week, active, with_allergies."""
+    total = db.query(func.count(models.Patient.id)).scalar() or 0
+
+    week_ago = date.today() - timedelta(days=7)
+    new_this_week = (
+        db.query(func.count(models.Patient.id))
+        .filter(models.Patient.created_at >= week_ago)
+        .scalar() or 0
+    )
+
+    # Active = has appointment within last 90 days
+    ninety_days_ago = date.today() - timedelta(days=90)
+    active = (
+        db.query(func.count(func.distinct(models.Appointment.patient_id)))
+        .filter(models.Appointment.scheduled_datetime >= ninety_days_ago)
+        .scalar() or 0
+    )
+
+    with_allergies = (
+        db.query(func.count(models.Patient.id))
+        .filter(
+            and_(
+                models.Patient.allergies.isnot(None),
+                models.Patient.allergies != "",
+            )
+        )
+        .scalar() or 0
+    )
+
+    return R.ok({
+        "total": total,
+        "new_this_week": new_this_week,
+        "active": active,
+        "with_allergies": with_allergies,
+    })
 
 
 @router.get("/by-patient-id/{patient_id_str}", response_model=schemas.StandardResponse[schemas.Patient])
