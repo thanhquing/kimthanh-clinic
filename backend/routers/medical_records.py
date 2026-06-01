@@ -10,6 +10,7 @@ from backend import audit, models, schemas
 from backend.core import error_codes as E
 from backend.core import responses as R
 from backend.core import security as auth
+from backend.core import stock_service
 from backend.core.database import get_db
 from backend.exceptions import AppError
 
@@ -24,17 +25,46 @@ async def create_medical_record(
     db: Session = Depends(get_db),
     request: Request = None,
 ):
-    """Create a new medical record."""
+    """Create a new medical record.
+
+    If ``dispensed_items`` is provided (TASK-UI-19.5 Sprint 3), the BE runs a
+    pre-flight stock check before saving — any shortfall raises 4045 with the
+    full issue list, and **no record is saved**. After the record commits
+    successfully, each line is dispensed via FIFO with reference back to the
+    record, so the ledger can be queried per-record.
+    """
     if not db.query(models.Patient).filter(models.Patient.id == record_data.patient_id).first():
         raise AppError(E.VALIDATION, "Patient not found")
 
     if not db.query(models.Doctor).filter(models.Doctor.id == record_data.doctor_id).first():
         raise AppError(E.VALIDATION, "Doctor not found")
 
-    new_record = models.MedicalRecord(**record_data.model_dump(), created_by=current_user.id)
+    dispensed_items = record_data.dispensed_items or []
+    if dispensed_items:
+        lines_payload = [{"item_id": l.item_id, "qty": l.qty} for l in dispensed_items]
+        issues = stock_service.check_availability(db, lines_payload)
+        if issues:
+            # Fail-fast: don't save the record. FE shows the modal listing shortfalls.
+            raise AppError(E.STOCK_INSUFFICIENT, "Không đủ hàng tồn", details={"issues": issues})
+
+    payload = record_data.model_dump(exclude={"dispensed_items"})
+    new_record = models.MedicalRecord(**payload, created_by=current_user.id)
     db.add(new_record)
     db.commit()
     db.refresh(new_record)
+
+    if dispensed_items:
+        for line in dispensed_items:
+            stock_service.dispense_stock(
+                db,
+                item_id=line.item_id,
+                qty=line.qty,
+                reference_type="medical_record",
+                reference_id=new_record.id,
+                user_id=current_user.id,
+                note=f"Auto-deduct từ medical_record #{new_record.id}",
+            )
+        db.commit()
 
     try:
         audit.AuditLogger.log_create(

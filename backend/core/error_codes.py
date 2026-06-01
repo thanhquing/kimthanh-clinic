@@ -33,6 +33,9 @@ APPOINTMENT_CONFLICT = 4040  # Scheduling conflict with existing appointment
 CANNOT_SELF_DELETE = 4041    # User cannot delete their own account
 INVALID_BILL_OP = 4042       # Invalid billing operation (e.g. paying a paid bill)
 LEAD_CREATE_FAIL = 4043      # Failed to create lead
+STOCK_INSUFFICIENT = 4045    # Inventory: not enough stock to dispense (TASK-UI-19.5)
+STOCK_BATCH_HAS_MOVEMENTS = 4046  # Inventory: can't delete batch that already had dispenses
+STOCK_EXPIRED_BATCH = 4047   # Inventory: can't dispense from an already-expired batch
 
 # ── 5xxx: Server errors ──────────────────────────────────────────────────────
 SERVER_ERROR = 5000          # Unexpected internal error

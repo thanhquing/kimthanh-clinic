@@ -86,20 +86,10 @@ export interface AnalyticsData {
   ageGroupDistribution: ChartData[]
 }
 
-export interface InventoryItem {
-  id: string
-  name: string
-  category: string
-  quantity: number
-  unit: string
-  price: number
-  supplier: string
-  status: 'in_stock' | 'low_stock' | 'out_of_stock'
-  createdAt: Date
-  updatedAt: Date
-  current_quantity?: number
-  unit_price?: number
-}
+// Re-exported from @/types (sourced from schema.d.ts). The legacy hand-written
+// shape with `quantity`/`price`/`supplier` is gone — use `InventoryItemWithStock`
+// for list rows that need computed qty_total, or `InventoryItem` for the base.
+export type { InventoryItem, InventoryItemWithStock } from '@/types'
 
 export interface PatientFilters {
   status?: string

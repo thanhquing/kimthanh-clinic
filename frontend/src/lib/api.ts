@@ -22,9 +22,6 @@ import type {
   BillCreate,
   BillUpdate,
   BillSearchParams,
-  InventoryCreate,
-  InventoryUpdate,
-  InventorySearchParams,
   PublicBookingCreate,
   RecordCreate,
   MedicalRecord,
@@ -37,6 +34,31 @@ import type {
   Payment,
   PaymentCreate,
   DashboardStats,
+  InventoryItem,
+  InventoryItemWithStock,
+  InventoryItemCreate,
+  InventoryItemUpdate,
+  InventoryItemSearchParams,
+  InventoryBatch,
+  InventoryBatchCreate,
+  InventoryBatchUpdate,
+  StockMovement,
+  StockMovementSearchParams,
+  InventoryStats,
+  InventoryAlerts,
+  DispenseLine,
+  DispenseManualRequest,
+  AdjustRequest,
+  StockAvailabilityIssue,
+  EquipmentAsset,
+  EquipmentAssetCreate,
+  EquipmentAssetUpdate,
+  EquipmentSearchParams,
+  WriteoffResult,
+  // Legacy aliases — kept until the page rewrite removes them.
+  InventoryCreate,
+  InventoryUpdate,
+  InventorySearchParams,
   PublicBookingResponse,
   PublicDoctorResponse,
   AvailableSlotsResponse,
@@ -55,6 +77,9 @@ export const API_BASE_URL =
 
 export interface ApiError extends Error {
   errorCode: number | null;
+  // Structured payload BE may attach (e.g. 4045 STOCK_INSUFFICIENT carries
+  // ``{ issues: StockAvailabilityIssue[] }`` so FE can render a rich dialog).
+  details?: Record<string, unknown>;
   response?: AxiosResponse;
 }
 
@@ -86,6 +111,7 @@ apiClient.interceptors.response.use(
           body.message || "API error",
         ) as ApiError;
         err.errorCode = body.error_code ?? null;
+        err.details = body.details ?? undefined;
         err.response = response;
         return Promise.reject(err);
       }
@@ -109,6 +135,7 @@ apiClient.interceptors.response.use(
     if (body && typeof body === "object" && "error_code" in body) {
       const apiErr: ApiError = error as ApiError;
       apiErr.errorCode = body.error_code ?? null;
+      if ("details" in body) apiErr.details = (body as { details?: Record<string, unknown> }).details;
     }
     return Promise.reject(error);
   },
@@ -658,20 +685,86 @@ export const analyticsAPI = {
       .then((res) => res.data as RetentionCohort),
 };
 
-// ── Inventory ─────────────────────────────────────────────────────────────────
+// ── Inventory (TASK-UI-19.5) ──────────────────────────────────────────────────
+// Routes:
+//   GET    /inventory/items                    list with computed stock
+//   GET    /inventory/items/{id}               single item enriched
+//   POST   /inventory/items                    create (admin)
+//   PUT    /inventory/items/{id}               update (admin)
+//   DELETE /inventory/items/{id}               soft-delete
+//   GET    /inventory/items/{id}/batches       batches sort expiry asc
+//   POST   /inventory/items/{id}/batches       receive a new lot
+//   PUT    /inventory/batches/{id}             edit batch metadata
+//   DELETE /inventory/batches/{id}             only if untouched
+//   POST   /inventory/items/{id}/dispense      manual dispense (FIFO)
+//   POST   /inventory/items/{id}/adjust        kiểm kê
+//   POST   /inventory/writeoff-expired         dry_run preview / commit
+//   GET    /inventory/movements                ledger timeline
+//   GET    /inventory/movements/count          total for pagination
+//   GET    /inventory/stats                    4 KPIs
+//   GET    /inventory/alerts                   low_stock + expiring_soon
+//   POST   /inventory/check-availability       pre-flight for consultation
 
 export const inventoryAPI = {
-  getAll: (params?: InventorySearchParams) =>
-    apiClient.get("/inventory/", { params }).then((res) => res.data),
+  // Items
+  listItems: (params?: InventoryItemSearchParams): Promise<InventoryItemWithStock[]> =>
+    apiClient.get("/inventory/items", { params }).then((res) => res.data),
+  getItem: (id: number | string): Promise<InventoryItemWithStock> =>
+    apiClient.get(`/inventory/items/${id}`).then((res) => res.data),
+  createItem: (data: InventoryItemCreate): Promise<InventoryItem> =>
+    apiClient.post("/inventory/items", data).then((res) => res.data),
+  updateItem: (id: number | string, data: InventoryItemUpdate): Promise<InventoryItem> =>
+    apiClient.put(`/inventory/items/${id}`, data).then((res) => res.data),
+  deleteItem: (id: number | string): Promise<void> =>
+    apiClient.delete(`/inventory/items/${id}`).then((res) => res.data),
 
-  create: (data: InventoryCreate) =>
-    apiClient.post("/inventory/", data).then((res) => res.data),
+  // Batches
+  listBatches: (itemId: number | string): Promise<InventoryBatch[]> =>
+    apiClient.get(`/inventory/items/${itemId}/batches`).then((res) => res.data),
+  receiveBatch: (itemId: number | string, data: InventoryBatchCreate): Promise<InventoryBatch> =>
+    apiClient.post(`/inventory/items/${itemId}/batches`, data).then((res) => res.data),
+  updateBatch: (batchId: number | string, data: InventoryBatchUpdate): Promise<InventoryBatch> =>
+    apiClient.put(`/inventory/batches/${batchId}`, data).then((res) => res.data),
+  deleteBatch: (batchId: number | string): Promise<void> =>
+    apiClient.delete(`/inventory/batches/${batchId}`).then((res) => res.data),
 
-  update: (id: string | number, data: InventoryUpdate) =>
-    apiClient.put(`/inventory/${id}`, data).then((res) => res.data),
+  // Mutations on stock
+  dispense: (itemId: number | string, data: DispenseManualRequest): Promise<StockMovement[]> =>
+    apiClient.post(`/inventory/items/${itemId}/dispense`, data).then((res) => res.data),
+  adjust: (itemId: number | string, data: AdjustRequest): Promise<StockMovement> =>
+    apiClient.post(`/inventory/items/${itemId}/adjust`, data).then((res) => res.data),
+  writeoffExpired: (params?: { dry_run?: boolean }): Promise<WriteoffResult[]> =>
+    apiClient.post("/inventory/writeoff-expired", null, { params }).then((res) => res.data),
 
-  delete: (id: string | number) =>
-    apiClient.delete(`/inventory/${id}`).then((res) => res.data),
+  // Read-only ledger / aggregates
+  listMovements: (params?: StockMovementSearchParams): Promise<StockMovement[]> =>
+    apiClient.get("/inventory/movements", { params }).then((res) => res.data),
+  countMovements: (params?: Omit<StockMovementSearchParams, "skip" | "limit">): Promise<{ total: number }> =>
+    apiClient.get("/inventory/movements/count", { params }).then((res) => res.data),
+  getStats: (): Promise<InventoryStats> =>
+    apiClient.get("/inventory/stats").then((res) => res.data),
+  getAlerts: (expiryWindowDays = 30): Promise<InventoryAlerts> =>
+    apiClient
+      .get("/inventory/alerts", { params: { expiry_window_days: expiryWindowDays } })
+      .then((res) => res.data),
+  checkAvailability: (lines: DispenseLine[]): Promise<StockAvailabilityIssue[]> =>
+    apiClient.post("/inventory/check-availability", lines).then((res) => res.data),
+};
+
+// ── Equipment (TASK-UI-19.5) ──────────────────────────────────────────────────
+
+export const equipmentAPI = {
+  list: (params?: EquipmentSearchParams): Promise<EquipmentAsset[]> =>
+    apiClient.get("/equipment/", { params }).then((res) => res.data),
+  get: (id: number | string): Promise<EquipmentAsset> =>
+    apiClient.get(`/equipment/${id}`).then((res) => res.data),
+  create: (data: EquipmentAssetCreate): Promise<EquipmentAsset> =>
+    apiClient.post("/equipment/", data).then((res) => res.data),
+  update: (id: number | string, data: EquipmentAssetUpdate): Promise<EquipmentAsset> =>
+    apiClient.put(`/equipment/${id}`, data).then((res) => res.data),
+  // 2-step soft delete: first call sets status=retired, second hard-deletes.
+  delete: (id: number | string): Promise<void> =>
+    apiClient.delete(`/equipment/${id}`).then((res) => res.data),
 };
 
 // ── Drugs ─────────────────────────────────────────────────────────────────────
@@ -787,6 +880,7 @@ publicClient.interceptors.response.use(
           body.message || "API error",
         ) as ApiError;
         err.errorCode = body.error_code ?? null;
+        err.details = body.details ?? undefined;
         err.response = response;
         return Promise.reject(err);
       }
@@ -799,6 +893,7 @@ publicClient.interceptors.response.use(
     if (body && typeof body === "object" && "error_code" in body) {
       const apiErr: ApiError = error as ApiError;
       apiErr.errorCode = body.error_code ?? null;
+      if ("details" in body) apiErr.details = (body as { details?: Record<string, unknown> }).details;
     }
     return Promise.reject(error);
   },

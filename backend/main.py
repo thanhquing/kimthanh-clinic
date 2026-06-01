@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from backend.routers import (
     patients, doctors, appointments, billing, auth, dashboard,
     public_booking, queue, medical_records, drugs, patient_documents,
-    settings as settings_router, services,
+    settings as settings_router, services, inventory, equipment,
 )
 from backend.core.config import settings, _is_dev_key
 from backend.core.error_codes import VALIDATION, AUTH_TOKEN_INVALID, PERM_DENIED, SERVER_ERROR
@@ -130,15 +130,15 @@ app.add_middleware(
 @app.exception_handler(AppError)
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     """Business-logic errors raised by routers."""
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={
-            "success": False,
-            "data": None,
-            "error_code": exc.error_code,
-            "message": exc.error_message if settings.DEBUG else None,
-        },
-    )
+    content = {
+        "success": False,
+        "data": None,
+        "error_code": exc.error_code,
+        "message": exc.error_message if settings.DEBUG else None,
+    }
+    if getattr(exc, "details", None):
+        content["details"] = exc.details
+    return JSONResponse(status_code=exc.status_code, content=content)
 
 
 @app.exception_handler(RequestValidationError)
@@ -237,5 +237,7 @@ app.include_router(drugs.router)
 app.include_router(patient_documents.router)
 app.include_router(settings_router.router)
 app.include_router(services.router)
+app.include_router(inventory.router)
+app.include_router(equipment.router)
 
 

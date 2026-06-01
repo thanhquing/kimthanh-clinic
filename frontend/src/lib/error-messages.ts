@@ -31,6 +31,9 @@ export const ERROR_KEYS: Record<number, string> = {
   4041: 'error.cannotSelfDelete',
   4042: 'error.invalidBillOp',
   4043: 'error.leadCreateFail',
+  4045: 'error.stockInsufficient',
+  4046: 'error.stockBatchHasMovements',
+  4047: 'error.stockExpiredBatch',
 
   5000: 'error.serverError',
 }

@@ -10,6 +10,8 @@ from .doctor_shift import DoctorShift
 from .clinic_setting import ClinicSettings
 from .service import Service
 from .notification_config import NotificationConfig
+from .inventory import InventoryItem, InventoryBatch, StockMovement, ITEM_TYPES, MOVEMENT_TYPES
+from .equipment import EquipmentAsset, EQUIPMENT_STATUSES
 from backend.core.database import Base
 
 __all__ = [
@@ -51,6 +53,15 @@ __all__ = [
     "ClinicSettings",
     "Service",
     "NotificationConfig",
+
+    # Inventory models (TASK-UI-19.5)
+    "InventoryItem",
+    "InventoryBatch",
+    "StockMovement",
+    "EquipmentAsset",
+    "ITEM_TYPES",
+    "MOVEMENT_TYPES",
+    "EQUIPMENT_STATUSES",
 
     "Base",
 ]

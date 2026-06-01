@@ -1,5 +1,5 @@
 from fastapi import HTTPException, status
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 
 class AppError(HTTPException):
@@ -13,15 +13,25 @@ class AppError(HTTPException):
     error_code : int  — one of the constants in backend.core.error_codes
     message    : str  — internal detail (NOT shown to users in production)
     http_status: int  — HTTP status to send (default 400)
+    details    : dict — optional structured payload surfaced under
+        ``detail.details`` for callers that need to render rich error UI (e.g.
+        4045 STOCK_INSUFFICIENT carries ``{"issues": [...]}``).
     """
 
-    def __init__(self, error_code: int, message: str, http_status: int = 400) -> None:
-        super().__init__(
-            status_code=http_status,
-            detail={"error_code": error_code, "message": message},
-        )
+    def __init__(
+        self,
+        error_code: int,
+        message: str,
+        http_status: int = 400,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        payload: Dict[str, Any] = {"error_code": error_code, "message": message}
+        if details:
+            payload["details"] = details
+        super().__init__(status_code=http_status, detail=payload)
         self.error_code = error_code
         self.error_message = message
+        self.details = details or {}
 
 
 class KimthanhClinicException(Exception):

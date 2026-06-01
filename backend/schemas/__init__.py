@@ -46,3 +46,16 @@ from .settings import (
     ServiceBase, ServiceCreate, ServiceUpdate, ServiceRead,
     NotificationConfigRead, NotificationConfigUpdate,
 )
+from .inventory import (
+    ItemType, MovementType,
+    InventoryItemBase, InventoryItemCreate, InventoryItemUpdate, InventoryItem,
+    InventoryItemWithStock,
+    InventoryBatchBase, InventoryBatchCreate, InventoryBatchUpdate, InventoryBatch,
+    StockMovement,
+    DispenseLine, DispenseManualRequest, AdjustRequest,
+    StockAvailabilityIssue, InventoryStats,
+)
+from .equipment import (
+    EquipmentStatus,
+    EquipmentAssetBase, EquipmentAssetCreate, EquipmentAssetUpdate, EquipmentAsset,
+)

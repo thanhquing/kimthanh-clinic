@@ -43,8 +43,25 @@ export const qk = {
   },
   inventory: {
     all: ['inventory'] as const,
-    list: (params?: Record<string, unknown>) => ['inventory', 'list', params ?? {}] as const,
-    detail: (id: string | number) => ['inventory', 'detail', String(id)] as const,
+    // Items (master list with computed stock)
+    items: (params?: Record<string, unknown>) => ['inventory', 'items', params ?? {}] as const,
+    item: (id: string | number) => ['inventory', 'item', String(id)] as const,
+    // Batches per item
+    batches: (itemId: string | number) => ['inventory', 'batches', String(itemId)] as const,
+    // Movements ledger
+    movements: (params?: Record<string, unknown>) => ['inventory', 'movements', params ?? {}] as const,
+    movementsCount: (params?: Record<string, unknown>) => ['inventory', 'movements-count', params ?? {}] as const,
+    // Aggregates
+    stats: ['inventory', 'stats'] as const,
+    alerts: (expiryWindowDays?: number) => ['inventory', 'alerts', expiryWindowDays ?? 30] as const,
+    // Legacy keys — kept until use-inventory.ts is rewritten in Sprint 2.
+    list: (params?: Record<string, unknown>) => ['inventory', 'items', params ?? {}] as const,
+    detail: (id: string | number) => ['inventory', 'item', String(id)] as const,
+  },
+  equipment: {
+    all: ['equipment'] as const,
+    list: (params?: Record<string, unknown>) => ['equipment', 'list', params ?? {}] as const,
+    detail: (id: string | number) => ['equipment', 'detail', String(id)] as const,
   },
   records: {
     all: ['records'] as const,

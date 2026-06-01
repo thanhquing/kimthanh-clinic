@@ -177,29 +177,106 @@ export interface BillSearchParams {
   end_date?: string
 }
 
-export interface InventorySearchParams {
+// ── Inventory (TASK-UI-19.5) ─────────────────────────────────────────────────
+// New shape mirrors BE schemas; replaces the legacy hand-written one. Source of
+// truth lives in schema.d.ts (regen with `npm run gen:types`).
+export type InventoryItem = components['schemas']['InventoryItem']
+export type InventoryItemWithStock = components['schemas']['InventoryItemWithStock']
+export type InventoryItemCreate = components['schemas']['InventoryItemCreate']
+export type InventoryItemUpdate = components['schemas']['InventoryItemUpdate']
+export type InventoryBatch = components['schemas']['InventoryBatch']
+export type InventoryBatchCreate = components['schemas']['InventoryBatchCreate']
+export type InventoryBatchUpdate = components['schemas']['InventoryBatchUpdate']
+export type StockMovement = components['schemas']['StockMovement']
+export type InventoryStats = components['schemas']['InventoryStats']
+export type DispenseLine = components['schemas']['DispenseLine']
+export type AdjustRequest = components['schemas']['AdjustRequest']
+export type EquipmentAsset = components['schemas']['EquipmentAsset']
+export type EquipmentAssetCreate = components['schemas']['EquipmentAssetCreate']
+export type EquipmentAssetUpdate = components['schemas']['EquipmentAssetUpdate']
+
+// Filter / search params — these are query strings; keep hand-rolled since they
+// don't map cleanly to a schema component.
+export interface InventoryItemSearchParams {
+  item_type?: 'medication' | 'consumable' | 'equipment_stock'
+  category?: string
+  q?: string
+  low_stock_only?: boolean
+  expiring_soon_only?: boolean
+  is_active?: boolean
   skip?: number
   limit?: number
-  search?: string
 }
 
-export interface InventoryCreate {
-  name: string
-  description?: string
-  quantity: number
-  unit: string
-  unit_price: number
-  category?: string
+export interface StockMovementSearchParams {
+  item_id?: number
+  movement_type?: 'receive' | 'dispense' | 'adjust' | 'expire_writeoff' | 'return'
+  start_date?: string  // ISO datetime
+  end_date?: string
+  user_id?: number
+  skip?: number
+  limit?: number
 }
 
-export interface InventoryUpdate {
-  name?: string
-  description?: string
-  quantity?: number
-  unit?: string
-  unit_price?: number
+export interface EquipmentSearchParams {
   category?: string
+  status?: 'active' | 'maintenance' | 'retired' | 'lost'
+  q?: string
+  skip?: number
+  limit?: number
 }
+
+export interface DispenseManualRequest {
+  qty: number
+  reason: string
+}
+
+export interface InventoryAlerts {
+  low_stock: Array<{
+    item_id: number
+    sku: string
+    name: string
+    unit: string
+    min_stock: number
+    qty_total: number
+  }>
+  expiring_soon: Array<{
+    batch_id: number
+    item_id: number
+    sku: string
+    item_name: string
+    unit: string
+    batch_no: string
+    expiry_date: string
+    days_to_expiry: number
+    qty_remaining: number
+  }>
+}
+
+export interface StockAvailabilityIssue {
+  item_id: number
+  item_name: string
+  requested_qty: number
+  available_qty: number
+}
+
+// Shape returned by POST /inventory/writeoff-expired (with or without dry_run).
+// One row per expired batch that was (or would be) zeroed.
+export interface WriteoffResult {
+  batch_id: number
+  batch_no: string | null
+  item_id: number
+  item_name: string
+  qty: number
+  expiry_date: string  // ISO date
+  cost_loss: number
+}
+
+// ── Legacy aliases — DO NOT USE in new code. Kept temporarily so the legacy
+// dashboard/inventory/page.tsx compiles while it's being rewritten in Sprint 2. ──
+export type InventoryCreate = InventoryItemCreate
+export type InventoryUpdate = InventoryItemUpdate
+export type InventorySearchParams = InventoryItemSearchParams
 
 export interface RecordCreate {
   patient_id: number
@@ -210,4 +287,7 @@ export interface RecordCreate {
   treatment_plan?: string
   prescription_notes?: string        // matches BE schema field name
   notes?: string
+  // TASK-UI-19.5 Sprint 3 — optional structured prescription lines. When present
+  // BE pre-flights stock then auto-dispenses via FIFO after the record commits.
+  dispensed_items?: DispenseLine[]
 }

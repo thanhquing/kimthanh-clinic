@@ -11,16 +11,18 @@ import { useAuth } from '@/hooks/use-auth'
 import { useCallNext, useNoShow, useRoomDisplay } from '@/hooks/use-queue'
 import { useQueueWebSocket } from '@/hooks/use-queue-websocket'
 import { usePatientRecords } from '@/hooks/use-records'
-import { appointmentsAPI, recordsAPI, type DrugItem } from '@/lib/api'
+import { appointmentsAPI, recordsAPI } from '@/lib/api'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { qk } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/lib/constants'
-import type { QueuePatientBase } from '@/types'
+import type { QueuePatientBase, StockAvailabilityIssue } from '@/types'
 
 import QRCodeModal from '@/components/consultation/QRCodeModal'
-import { DrugAutocomplete } from '@/components/consultation/DrugAutocomplete'
+import { DrugAutocomplete, type DrugPickResult } from '@/components/consultation/DrugAutocomplete'
 import { Icd10Autocomplete } from '@/components/consultation/Icd10Autocomplete'
+import StockInsufficientDialog from '@/components/consultation/StockInsufficientDialog'
+import { useLanguage } from '@/hooks/use-language'
 
 type TabKey = 'symptoms' | 'history' | 'recent' | 'new'
 
@@ -30,6 +32,11 @@ interface PrescriptionLine {
   dosage: string
   frequency: string
   duration: string
+  // TASK-UI-19.5 Sprint 3 — present when the picked drug is linked to a managed
+  // inventory item. ``qty`` is what gets auto-dispensed on save (FIFO BE-side).
+  // Computed from dosage/frequency/duration heuristically; doctor can override.
+  inventory_item_id?: number | null
+  qty?: number
 }
 
 interface FormState {
@@ -69,6 +76,34 @@ function formatPrescription(lines: PrescriptionLine[]): string {
     .join('\n')
 }
 
+// Extract the first integer in a Vietnamese-y string (e.g. "1 viên" → 1, "3 lần/ngày" → 3).
+// Returns ``fallback`` if no integer is found.
+function firstInt(s: string | null | undefined, fallback: number): number {
+  if (!s) return fallback
+  const m = s.match(/\d+/)
+  return m ? Math.max(1, parseInt(m[0], 10)) : fallback
+}
+
+// Compute the total qty to dispense for a prescription line. Heuristic:
+//   dosage_per_dose × doses_per_day × duration_days.
+// Doctor can override the result in the inline qty input.
+function computeQty(line: { dosage: string; frequency: string; duration: string }): number {
+  const dosePerDose = firstInt(line.dosage, 1)
+  const dosesPerDay = firstInt(line.frequency, 1)
+  const days = firstInt(line.duration, 1)
+  return dosePerDose * dosesPerDay * days
+}
+
+// Pull StockAvailabilityIssue[] out of a 4045 STOCK_INSUFFICIENT error if the
+// BE attached one. Returns null when this isn't a 4045 (or details missing).
+function extractStockIssues(err: unknown): StockAvailabilityIssue[] | null {
+  if (!(err instanceof Error) || !('errorCode' in err)) return null
+  const e = err as Error & { errorCode?: number | null; details?: Record<string, unknown> }
+  if (e.errorCode !== 4045) return null
+  const issues = e.details?.issues
+  return Array.isArray(issues) ? (issues as StockAvailabilityIssue[]) : []
+}
+
 export default function ConsultationPage() {
   const router = useRouter()
   const qc = useQueryClient()
@@ -85,6 +120,7 @@ export default function ConsultationPage() {
   const [tab, setTab] = useState<TabKey>('new')
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [shareOpen, setShareOpen] = useState(false)
+  const [stockIssues, setStockIssues] = useState<StockAvailabilityIssue[] | null>(null)
 
   const currentPatient = roomDisplay?.current_patient ?? null
   const waitingPatients = roomDisplay?.waiting_patients ?? []
@@ -107,6 +143,14 @@ export default function ConsultationPage() {
     mutationFn: () => {
       if (!activePatient?.patient_pk) throw new Error('Thiếu patient_id')
       if (!doctorId) throw new Error('Tài khoản chưa được gắn với bác sĩ')
+      // Only lines with a linked inventory item + positive qty contribute to the
+      // auto-deduct payload. Free-text prescriptions (e.g. for drugs not yet
+      // registered in inventory) still save to ``prescription_notes`` but skip
+      // stock movement.
+      const dispensed_items = form.prescription
+        .filter((p) => p.inventory_item_id != null && (p.qty ?? 0) > 0)
+        .map((p) => ({ item_id: p.inventory_item_id as number, qty: p.qty as number }))
+
       return recordsAPI.create({
         patient_id: activePatient.patient_pk,
         doctor_id: Number(doctorId),
@@ -116,11 +160,16 @@ export default function ConsultationPage() {
         treatment_plan: form.treatment_plan || undefined,
         prescription_notes: formatPrescription(form.prescription) || undefined,
         notes: form.notes || undefined,
+        ...(dispensed_items.length > 0 ? { dispensed_items } : {}),
       })
     },
   })
 
-  const handleAddDrug = (drug: DrugItem) => {
+  const handleAddDrug = (pick: DrugPickResult) => {
+    const { drug, inventory } = pick
+    const dosage = drug.default_dosage ?? ''
+    const frequency = drug.default_frequency ?? ''
+    const duration = drug.default_duration ?? ''
     setForm((f) => ({
       ...f,
       prescription: [
@@ -128,9 +177,11 @@ export default function ConsultationPage() {
         {
           id: `${drug.id}-${Date.now()}`,
           drug_name: drug.name,
-          dosage: drug.default_dosage ?? '',
-          frequency: drug.default_frequency ?? '',
-          duration: drug.default_duration ?? '',
+          dosage,
+          frequency,
+          duration,
+          inventory_item_id: inventory?.id ?? null,
+          qty: inventory ? computeQty({ dosage, frequency, duration }) : undefined,
         },
       ],
     }))
@@ -139,7 +190,28 @@ export default function ConsultationPage() {
   const updateRx = (id: string, field: keyof PrescriptionLine, value: string) => {
     setForm((f) => ({
       ...f,
-      prescription: f.prescription.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
+      prescription: f.prescription.map((p) => {
+        if (p.id !== id) return p
+        const next: PrescriptionLine = { ...p, [field]: value as never }
+        // Re-derive qty from dosage/frequency/duration unless the doctor is
+        // editing qty directly — but ONLY if there's an inventory link.
+        if (
+          (field === 'dosage' || field === 'frequency' || field === 'duration') &&
+          next.inventory_item_id != null
+        ) {
+          next.qty = computeQty(next)
+        }
+        return next
+      }),
+    }))
+  }
+
+  const updateQty = (id: string, qty: number) => {
+    setForm((f) => ({
+      ...f,
+      prescription: f.prescription.map((p) =>
+        p.id === id ? { ...p, qty: Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : undefined } : p,
+      ),
     }))
   }
 
@@ -155,9 +227,18 @@ export default function ConsultationPage() {
     try {
       await createRecord.mutateAsync()
       qc.invalidateQueries({ queryKey: qk.records.byPatient(activePatient!.patient_pk!) })
+      // Inventory totals + stats moved; let the autocomplete/dashboard refetch.
+      qc.invalidateQueries({ queryKey: qk.inventory.all })
       toast.success('Đã lưu hồ sơ khám.')
       return true
     } catch (err) {
+      // STOCK_INSUFFICIENT (4045) — surface a structured dialog listing each
+      // shortfall so the doctor can adjust the prescription before retrying.
+      const issues = extractStockIssues(err)
+      if (issues) {
+        setStockIssues(issues)
+        return false
+      }
       toast.error(getApiErrorMessage(err, 'Lưu hồ sơ thất bại.'))
       return false
     }
@@ -278,6 +359,7 @@ export default function ConsultationPage() {
                   setForm={setForm}
                   onAddDrug={handleAddDrug}
                   onUpdateRx={updateRx}
+                  onUpdateQty={updateQty}
                   onRemoveRx={removeRx}
                 />
               )}
@@ -388,6 +470,12 @@ export default function ConsultationPage() {
         onClose={() => setShareOpen(false)}
         url={typeof window !== 'undefined' ? `${window.location.origin}/display/${doctorId}` : ''}
       />
+
+      <StockInsufficientDialog
+        open={stockIssues != null}
+        issues={stockIssues ?? []}
+        onClose={() => setStockIssues(null)}
+      />
     </main>
   )
 }
@@ -470,12 +558,21 @@ function PatientHeader({ patient, isCurrent }: { patient: QueuePatientBase | nul
 interface NewRecordFormProps {
   form: FormState
   setForm: React.Dispatch<React.SetStateAction<FormState>>
-  onAddDrug: (drug: DrugItem) => void
+  onAddDrug: (pick: DrugPickResult) => void
   onUpdateRx: (id: string, field: keyof PrescriptionLine, value: string) => void
+  onUpdateQty: (id: string, qty: number) => void
   onRemoveRx: (id: string) => void
 }
 
-function NewRecordForm({ form, setForm, onAddDrug, onUpdateRx, onRemoveRx }: NewRecordFormProps) {
+function NewRecordForm({
+  form,
+  setForm,
+  onAddDrug,
+  onUpdateRx,
+  onUpdateQty,
+  onRemoveRx,
+}: NewRecordFormProps) {
+  const { t } = useLanguage()
   return (
     <div>
       <div className="grid md:grid-cols-2 gap-3">
@@ -519,13 +616,14 @@ function NewRecordForm({ form, setForm, onAddDrug, onUpdateRx, onRemoveRx }: New
               <th className="text-left p-2">Liều</th>
               <th className="text-left p-2">Tần suất</th>
               <th className="text-left p-2">Thời gian</th>
+              <th className="text-left p-2 w-20" title={t('consultation.rx.qtyColTitle')}>{t('consultation.rx.qtyCol')}</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {form.prescription.length === 0 ? (
               <tr>
-                <td colSpan={5} className="p-3 text-xs text-slate-400 text-center">
+                <td colSpan={6} className="p-3 text-xs text-slate-400 text-center">
                   Chưa kê thuốc. Tìm thuốc ở ô bên trên để thêm.
                 </td>
               </tr>
@@ -553,6 +651,20 @@ function NewRecordForm({ form, setForm, onAddDrug, onUpdateRx, onRemoveRx }: New
                       value={line.duration}
                       onChange={(e) => onUpdateRx(line.id, 'duration', e.target.value)}
                     />
+                  </td>
+                  <td className="p-2">
+                    {line.inventory_item_id != null ? (
+                      <input
+                        type="number"
+                        min={1}
+                        className="w-full border border-slate-200 rounded px-2 py-1 text-xs"
+                        value={line.qty ?? ''}
+                        onChange={(e) => onUpdateQty(line.id, Number(e.target.value))}
+                        title={t('consultation.rx.qtyInputTitle')}
+                      />
+                    ) : (
+                      <span className="text-[10px] text-slate-400" title={t('consultation.rx.unmanagedTitle')}>—</span>
+                    )}
                   </td>
                   <td className="p-2 text-right">
                     <button

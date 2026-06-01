@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import List, Optional
 from datetime import date, datetime
+
+from backend.schemas.inventory import DispenseLine
 
 class MedicalRecordBase(BaseModel):
     patient_id: int
@@ -13,7 +15,10 @@ class MedicalRecordBase(BaseModel):
     notes: Optional[str] = Field(None, max_length=2000)
 
 class MedicalRecordCreate(MedicalRecordBase):
-    pass
+    # TASK-UI-19.5 Sprint 3: optional structured prescription lines. When present,
+    # the BE pre-flight checks stock then auto-dispenses via FIFO after the record
+    # commits, with reference_type="medical_record" + reference_id=record.id.
+    dispensed_items: Optional[List[DispenseLine]] = None
 
 class MedicalRecord(MedicalRecordBase):
     id: int

@@ -236,7 +236,11 @@ export interface paths {
          * @description Get current user information.
          */
         get: operations["get_current_user_info_auth_me_get"];
-        put?: never;
+        /**
+         * Update Current User
+         * @description Update fields a user is allowed to change about themselves (email only for now).
+         */
+        put: operations["update_current_user_auth_me_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -368,9 +372,29 @@ export interface paths {
         };
         /**
          * Get Audit Logs
-         * @description Get audit logs (admin only).
+         * @description Get audit logs (admin only). Supports date range + action / table / user filters.
          */
         get: operations["get_audit_logs_auth_audit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/audit-logs/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audit Logs Count
+         * @description Return total count for the same filter combination — used by FE pagination.
+         */
+        get: operations["get_audit_logs_count_auth_audit_logs_count_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -783,6 +807,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/doctors/{doctor_id}/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Doctor Shifts
+         * @description Return all recurring weekly shifts for a doctor (ordered weekday asc, start_time asc).
+         */
+        get: operations["list_doctor_shifts_doctors__doctor_id__shifts_get"];
+        put?: never;
+        /**
+         * Create Doctor Shift
+         * @description Register a new recurring shift slot for a doctor (admin only).
+         */
+        post: operations["create_doctor_shift_doctors__doctor_id__shifts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/doctors/{doctor_id}/shifts/{shift_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Doctor Shift */
+        put: operations["update_doctor_shift_doctors__doctor_id__shifts__shift_id__put"];
+        post?: never;
+        /** Delete Doctor Shift */
+        delete: operations["delete_doctor_shift_doctors__doctor_id__shifts__shift_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/doctors/{doctor_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Doctor Stats
+         * @description Aggregate KPIs for a doctor over a given month (appointments / no-show rate / revenue).
+         */
+        get: operations["get_doctor_stats_doctors__doctor_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/": {
         parameters: {
             query?: never;
@@ -972,7 +1058,7 @@ export interface paths {
         get?: never;
         /**
          * Update Appointment Status
-         * @description Update appointment status.
+         * @description Update appointment status. Accepts ``{ "status": "<enum value>" }`` JSON body.
          */
         put: operations["update_appointment_status_appointments__appointment_id__status_put"];
         post?: never;
@@ -1138,6 +1224,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Billing Stats
+         * @description Aggregate KPIs for the billing dashboard (4 cards): month revenue, outstanding total,
+         *     today paid, and bill count this month.
+         */
+        get: operations["get_billing_stats_billing_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/bills/{bill_id}/vietqr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Bill Vietqr
+         * @description Build a VietQR URL for the outstanding amount of a bill.
+         *
+         *     The QR is composed live from ``clinic_settings``-style bank config + bill memo
+         *     (``bill_id`` is used as the transfer description so the bank statement
+         *     reconciles by bill code). No DB row is persisted — the bill itself is the
+         *     source of truth for ``paid_amount`` / ``payment_status``.
+         */
+        get: operations["get_bill_vietqr_billing_bills__bill_id__vietqr_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/bills/{bill_id}/payment-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Bill Payment Status
+         * @description Lightweight polling endpoint — returns just the status / paid amount / outstanding.
+         *
+         *     Frontend uses this on a 5-second interval while the VietQR card is open. Once a
+         *     receptionist records the bank transfer via the existing ``POST /billing/bills/{id}/payments``
+         *     flow (or an admin updates the bill), the next poll picks up the new state and the
+         *     UI swaps to the "paid" view automatically.
+         */
+        get: operations["get_bill_payment_status_billing_bills__bill_id__payment_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/bills/{bill_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email Bill To Patient
+         * @description Send the bill PDF link by email.
+         *
+         *     Currently a stub: logs the intent and returns ``sent=False`` with an explanatory
+         *     message. Real SMTP/SendGrid dispatch lands with TASK-UI-19 (Settings → Notifications).
+         */
+        post: operations["email_bill_to_patient_billing_bills__bill_id__email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/stats": {
         parameters: {
             query?: never;
@@ -1241,6 +1421,90 @@ export interface paths {
         };
         /** Get Age Distribution */
         get: operations["get_age_distribution_dashboard_analytics_age_distribution_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/analytics/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Appointment Funnel
+         * @description Appointment lifecycle funnel: booked → confirmed → completed → completed+paid.
+         */
+        get: operations["get_appointment_funnel_dashboard_analytics_funnel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/analytics/revenue-by-method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Revenue By Method
+         * @description Revenue grouped by payment method (cash, card, bank_transfer, …).
+         */
+        get: operations["get_revenue_by_method_dashboard_analytics_revenue_by_method_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/analytics/top-doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Top Doctors
+         * @description Top N doctors by completed appointment count in the range.
+         */
+        get: operations["get_top_doctors_dashboard_analytics_top_doctors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/analytics/retention-cohort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Retention Cohort
+         * @description Monthly cohort retention: for each cohort month, what % of patients returned in each
+         *     follow-up month? Cohort = patients whose first appointment fell in month X.
+         *
+         *     Cells are returned as a 2D array of percentages (0..100) — top row is the most recent
+         *     full cohort (current month is excluded since it's still in-progress).
+         */
+        get: operations["get_retention_cohort_dashboard_analytics_retention_cohort_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1467,13 +1731,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Medical Records
+         * @description List medical records with filter + pagination (newest first).
+         */
+        get: operations["list_medical_records_medical_records__get"];
         put?: never;
         /**
          * Create Medical Record
          * @description Create a new medical record.
          */
         post: operations["create_medical_record_medical_records__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medical-records/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count Medical Records
+         * @description Return the total count matching the same filters as ``GET /medical-records`` — used for pagination.
+         */
+        get: operations["count_medical_records_medical_records_count_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1495,6 +1783,31 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/medical-records/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Medical Record */
+        get: operations["get_medical_record_medical_records__record_id__get"];
+        /**
+         * Update Medical Record
+         * @description Update a medical record. Always audit-logged — EHR edits should leave a trail.
+         */
+        put: operations["update_medical_record_medical_records__record_id__put"];
+        post?: never;
+        /**
+         * Delete Medical Record
+         * @description Hard-delete a medical record (admin only). Use only to fix data-entry mistakes.
+         */
+        delete: operations["delete_medical_record_medical_records__record_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1545,10 +1858,454 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/patients/{patient_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Patient Documents
+         * @description List all documents for a patient (most recent first).
+         */
+        get: operations["list_patient_documents_patients__patient_id__documents_get"];
+        put?: never;
+        /**
+         * Upload Patient Document
+         * @description Upload a document (PDF / image) for a patient.
+         *
+         *     Validates extension + max-size, renames to a UUID, and stores under
+         *     ``uploads/patient_documents/<patient_id>/``.
+         */
+        post: operations["upload_patient_document_patients__patient_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{patient_id}/documents/{doc_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Patient Document
+         * @description Stream the binary content of a patient document with its original filename.
+         */
+        get: operations["download_patient_document_patients__patient_id__documents__doc_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{patient_id}/documents/{doc_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Patient Document
+         * @description Hard-delete a document (DB row + file on disk).
+         */
+        delete: operations["delete_patient_document_patients__patient_id__documents__doc_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/clinic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Clinic Settings */
+        get: operations["read_clinic_settings_settings_clinic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Clinic Settings */
+        patch: operations["update_clinic_settings_settings_clinic_patch"];
+        trace?: never;
+    };
+    "/settings/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Notification Config */
+        get: operations["read_notification_config_settings_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Notification Config */
+        patch: operations["update_notification_config_settings_notifications_patch"];
+        trace?: never;
+    };
+    "/services/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Services
+         * @description List services — staff can read; billing dropdown picks `is_active=True`.
+         */
+        get: operations["list_services_services__get"];
+        put?: never;
+        /** Create Service */
+        post: operations["create_service_services__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{service_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Service */
+        put: operations["update_service_services__service_id__put"];
+        post?: never;
+        /**
+         * Delete Service
+         * @description Soft-delete via is_active=False (preserve historical billing references).
+         */
+        delete: operations["delete_service_services__service_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Items
+         * @description List inventory items with computed stock fields. Filter friendly for the tab UI.
+         */
+        get: operations["list_items_inventory_items_get"];
+        put?: never;
+        /**
+         * Create Item
+         * @description Create a new inventory item (admin only).
+         */
+        post: operations["create_item_inventory_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Item */
+        get: operations["get_item_inventory_items__item_id__get"];
+        /** Update Item */
+        put: operations["update_item_inventory_items__item_id__put"];
+        post?: never;
+        /**
+         * Soft Delete Item
+         * @description Soft delete — flip ``is_active=False``. Movements + batches preserved for audit.
+         */
+        delete: operations["soft_delete_item_inventory_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items/{item_id}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batches */
+        get: operations["list_batches_inventory_items__item_id__batches_get"];
+        put?: never;
+        /**
+         * Receive Batch
+         * @description Receive a new lot. Writes ``receive`` movement + (if track_batches) batch row.
+         */
+        post: operations["receive_batch_inventory_items__item_id__batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Batch
+         * @description Edit batch metadata (batch_no, expiry_date, supplier, note). Does NOT change qty —
+         *     use the kiểm-kê adjust endpoint for that so the ledger stays accurate.
+         */
+        put: operations["update_batch_inventory_batches__batch_id__put"];
+        post?: never;
+        /**
+         * Delete Batch
+         * @description Hard-delete a batch — only allowed when ``qty_remaining == qty_received`` AND
+         *     there are no movements other than the original receive. Protects ledger integrity.
+         */
+        delete: operations["delete_batch_inventory_batches__batch_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items/{item_id}/dispense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispense Manual
+         * @description Manual dispense (use case: in-house usage, sample, damaged) — FIFO. Note required.
+         */
+        post: operations["dispense_manual_inventory_items__item_id__dispense_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items/{item_id}/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjust
+         * @description Kiểm kê — set qty to a specific value (admin only). Reason required.
+         */
+        post: operations["adjust_inventory_items__item_id__adjust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/writeoff-expired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Writeoff Expired
+         * @description Zero out qty_remaining on all batches past their expiry. Use ``dry_run=true``
+         *     to preview which batches + total cost loss before confirming.
+         */
+        post: operations["writeoff_expired_inventory_writeoff_expired_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Movements */
+        get: operations["list_movements_inventory_movements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/movements/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count Movements */
+        get: operations["count_movements_inventory_movements_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Stats */
+        get: operations["get_stats_inventory_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Alerts
+         * @description Data for the "Cảnh báo" tab — low-stock items + soon-to-expire batches.
+         */
+        get: operations["get_alerts_inventory_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/check-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Availability Endpoint
+         * @description Returns shortfalls (empty list = all OK). FE consultation page can call this
+         *     before submitting the medical record to surface a clear error early.
+         */
+        post: operations["check_availability_endpoint_inventory_check_availability_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/equipment/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Equipment */
+        get: operations["list_equipment_equipment__get"];
+        put?: never;
+        /** Create Equipment */
+        post: operations["create_equipment_equipment__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/equipment/{equipment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Equipment */
+        get: operations["get_equipment_equipment__equipment_id__get"];
+        /** Update Equipment */
+        put: operations["update_equipment_equipment__equipment_id__put"];
+        post?: never;
+        /**
+         * Delete Equipment
+         * @description Soft delete via ``status=retired``. Hard delete only if status=retired already.
+         */
+        delete: operations["delete_equipment_equipment__equipment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdjustRequest
+         * @description Kiểm kê. If ``batch_id`` provided, adjust that specific batch; otherwise
+         *     adjust the item's total (only valid when ``track_batches=False``).
+         */
+        AdjustRequest: {
+            /** Batch Id */
+            batch_id?: number | null;
+            /** New Qty */
+            new_qty: number;
+            /** Reason */
+            reason: string;
+        };
         /**
          * AdminResetPasswordRequest
          * @description Request body for admin to reset a user's password (never via query string).
@@ -1925,6 +2682,21 @@ export interface components {
              */
             client_secret?: string | null;
         };
+        /** Body_upload_patient_document_patients__patient_id__documents_post */
+        Body_upload_patient_document_patients__patient_id__documents_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Document Type
+             * @default general
+             */
+            document_type: string;
+            /** Description */
+            description?: string | null;
+        };
         /** CallNextRequest */
         CallNextRequest: {
             /** Doctor Id */
@@ -1936,6 +2708,54 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** ClinicSettingsRead */
+        ClinicSettingsRead: {
+            /** Name */
+            name: string;
+            /** Hotline */
+            hotline: string;
+            /** Address */
+            address: string;
+            /** Working Hours */
+            working_hours?: components["schemas"]["WorkingHourDay"][];
+            /** Slot Duration Minutes */
+            slot_duration_minutes: number;
+            /** Queue Prefix */
+            queue_prefix: string;
+            /** Marquee Text */
+            marquee_text: string;
+            /** Vietqr Bank Id */
+            vietqr_bank_id: string;
+            /** Vietqr Account Number */
+            vietqr_account_number: string;
+            /** Vietqr Account Name */
+            vietqr_account_name: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** ClinicSettingsUpdate */
+        ClinicSettingsUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Hotline */
+            hotline?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Working Hours */
+            working_hours?: components["schemas"]["WorkingHourDay"][] | null;
+            /** Slot Duration Minutes */
+            slot_duration_minutes?: number | null;
+            /** Queue Prefix */
+            queue_prefix?: string | null;
+            /** Marquee Text */
+            marquee_text?: string | null;
+            /** Vietqr Bank Id */
+            vietqr_bank_id?: string | null;
+            /** Vietqr Account Number */
+            vietqr_account_number?: string | null;
+            /** Vietqr Account Name */
+            vietqr_account_name?: string | null;
         };
         /** DashboardStats */
         DashboardStats: {
@@ -1953,6 +2773,23 @@ export interface components {
             activePatients: number;
             /** Pendingappointments */
             pendingAppointments: number;
+        };
+        /**
+         * DispenseLine
+         * @description One line in a dispense request (used both for manual dispense and auto-deduct from medical record).
+         */
+        DispenseLine: {
+            /** Item Id */
+            item_id: number;
+            /** Qty */
+            qty: number;
+        };
+        /** DispenseManualRequest */
+        DispenseManualRequest: {
+            /** Qty */
+            qty: number;
+            /** Reason */
+            reason: string;
         };
         /** Doctor */
         Doctor: {
@@ -2020,6 +2857,74 @@ export interface components {
              * @default 0
              */
             consultation_fee: number;
+        };
+        /** DoctorShift */
+        DoctorShift: {
+            /**
+             * Weekday
+             * @description 0=Mon, 6=Sun
+             */
+            weekday: number;
+            /** Start Time */
+            start_time: string;
+            /** End Time */
+            end_time: string;
+            /** Note */
+            note?: string | null;
+            /** Id */
+            id: number;
+            /** Doctor Id */
+            doctor_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** DoctorShiftCreate */
+        DoctorShiftCreate: {
+            /**
+             * Weekday
+             * @description 0=Mon, 6=Sun
+             */
+            weekday: number;
+            /** Start Time */
+            start_time: string;
+            /** End Time */
+            end_time: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** DoctorShiftUpdate */
+        DoctorShiftUpdate: {
+            /** Weekday */
+            weekday?: number | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** End Time */
+            end_time?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * DoctorStats
+         * @description Aggregated KPIs for a doctor over a month.
+         */
+        DoctorStats: {
+            /** Appointments */
+            appointments: number;
+            /** Completed */
+            completed: number;
+            /** No Shows */
+            no_shows: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Revenue */
+            revenue: number;
+            /** No Show Rate */
+            no_show_rate: number;
         };
         /** DoctorUpdate */
         DoctorUpdate: {
@@ -2128,6 +3033,86 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** EquipmentAsset */
+        EquipmentAsset: {
+            /** Name */
+            name: string;
+            /** Category */
+            category?: string | null;
+            /** Serial Number */
+            serial_number?: string | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Purchase Price */
+            purchase_price?: number | null;
+            /** Warranty Until */
+            warranty_until?: string | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "maintenance" | "retired" | "lost";
+            /** Location */
+            location?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** EquipmentAssetCreate */
+        EquipmentAssetCreate: {
+            /** Name */
+            name: string;
+            /** Category */
+            category?: string | null;
+            /** Serial Number */
+            serial_number?: string | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Purchase Price */
+            purchase_price?: number | null;
+            /** Warranty Until */
+            warranty_until?: string | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "maintenance" | "retired" | "lost";
+            /** Location */
+            location?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** EquipmentAssetUpdate */
+        EquipmentAssetUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Serial Number */
+            serial_number?: string | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Purchase Price */
+            purchase_price?: number | null;
+            /** Warranty Until */
+            warranty_until?: string | null;
+            /** Status */
+            status?: ("active" | "maintenance" | "retired" | "lost") | null;
+            /** Location */
+            location?: string | null;
+            /** Note */
+            note?: string | null;
+        };
         /**
          * GenderEnum
          * @enum {string}
@@ -2137,6 +3122,285 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InventoryBatch */
+        InventoryBatch: {
+            /** Batch No */
+            batch_no: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Qty Received */
+            qty_received: number;
+            /** Cost Per Unit */
+            cost_per_unit: number;
+            /** Supplier */
+            supplier?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Id */
+            id: number;
+            /** Item Id */
+            item_id: number;
+            /** Qty Remaining */
+            qty_remaining: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** InventoryBatchCreate */
+        InventoryBatchCreate: {
+            /** Batch No */
+            batch_no: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Qty Received */
+            qty_received: number;
+            /** Cost Per Unit */
+            cost_per_unit: number;
+            /** Supplier */
+            supplier?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * InventoryBatchUpdate
+         * @description Only allow editing fields that don't break ledger integrity.
+         *
+         *     Notably, ``qty_received`` is NOT editable post-creation — use ``adjust`` flow
+         *     instead so the change shows up in stock_movements.
+         */
+        InventoryBatchUpdate: {
+            /** Batch No */
+            batch_no?: string | null;
+            /** Expiry Date */
+            expiry_date?: string | null;
+            /** Supplier */
+            supplier?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** InventoryItem */
+        InventoryItem: {
+            /** Sku */
+            sku: string;
+            /**
+             * Item Type
+             * @enum {string}
+             */
+            item_type: "medication" | "consumable" | "equipment_stock";
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Category */
+            category?: string | null;
+            /** Drug Id */
+            drug_id?: number | null;
+            /**
+             * Min Stock
+             * @default 0
+             */
+            min_stock: number;
+            /**
+             * Track Batches
+             * @default true
+             */
+            track_batches: boolean;
+            /** Default Supplier */
+            default_supplier?: string | null;
+            /** Cost Price */
+            cost_price?: number | null;
+            /** Sell Price */
+            sell_price?: number | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Notes */
+            notes?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** InventoryItemCreate */
+        InventoryItemCreate: {
+            /** Sku */
+            sku: string;
+            /**
+             * Item Type
+             * @enum {string}
+             */
+            item_type: "medication" | "consumable" | "equipment_stock";
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Category */
+            category?: string | null;
+            /** Drug Id */
+            drug_id?: number | null;
+            /**
+             * Min Stock
+             * @default 0
+             */
+            min_stock: number;
+            /**
+             * Track Batches
+             * @default true
+             */
+            track_batches: boolean;
+            /** Default Supplier */
+            default_supplier?: string | null;
+            /** Cost Price */
+            cost_price?: number | null;
+            /** Sell Price */
+            sell_price?: number | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** InventoryItemUpdate */
+        InventoryItemUpdate: {
+            /** Sku */
+            sku?: string | null;
+            /** Item Type */
+            item_type?: ("medication" | "consumable" | "equipment_stock") | null;
+            /** Name */
+            name?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Drug Id */
+            drug_id?: number | null;
+            /** Min Stock */
+            min_stock?: number | null;
+            /** Track Batches */
+            track_batches?: boolean | null;
+            /** Default Supplier */
+            default_supplier?: string | null;
+            /** Cost Price */
+            cost_price?: number | null;
+            /** Sell Price */
+            sell_price?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * InventoryItemWithStock
+         * @description Read schema augmented with computed stock fields — used by list endpoints.
+         */
+        InventoryItemWithStock: {
+            /** Sku */
+            sku: string;
+            /**
+             * Item Type
+             * @enum {string}
+             */
+            item_type: "medication" | "consumable" | "equipment_stock";
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Category */
+            category?: string | null;
+            /** Drug Id */
+            drug_id?: number | null;
+            /**
+             * Min Stock
+             * @default 0
+             */
+            min_stock: number;
+            /**
+             * Track Batches
+             * @default true
+             */
+            track_batches: boolean;
+            /** Default Supplier */
+            default_supplier?: string | null;
+            /** Cost Price */
+            cost_price?: number | null;
+            /** Sell Price */
+            sell_price?: number | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Notes */
+            notes?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /**
+             * Qty Total
+             * @default 0
+             */
+            qty_total: number;
+            /**
+             * Batch Count
+             * @default 0
+             */
+            batch_count: number;
+            /** Nearest Expiry */
+            nearest_expiry?: string | null;
+            /** Days To Nearest Expiry */
+            days_to_nearest_expiry?: number | null;
+            /**
+             * Is Low Stock
+             * @default false
+             */
+            is_low_stock: boolean;
+        };
+        /** InventoryStats */
+        InventoryStats: {
+            /** Total Items */
+            total_items: number;
+            /** Low Stock Count */
+            low_stock_count: number;
+            /** Expiring 30D Count */
+            expiring_30d_count: number;
+            /** Inventory Value */
+            inventory_value: number;
         };
         /** LeadCreate */
         LeadCreate: {
@@ -2239,6 +3503,62 @@ export interface components {
             /** Appointment Id */
             appointment_id: string;
         };
+        /** NotificationConfigRead */
+        NotificationConfigRead: {
+            /** Sms Enabled */
+            sms_enabled: boolean;
+            /** Sms Provider */
+            sms_provider?: string | null;
+            /** Sms Api Key Masked */
+            sms_api_key_masked?: string | null;
+            /** Sms Sender Name */
+            sms_sender_name?: string | null;
+            /** Sms Template Appointment */
+            sms_template_appointment: string;
+            /** Zalo Enabled */
+            zalo_enabled: boolean;
+            /** Zalo Oa Id */
+            zalo_oa_id?: string | null;
+            /** Zalo Access Token Masked */
+            zalo_access_token_masked?: string | null;
+            /** Zalo Template Appointment */
+            zalo_template_appointment: string;
+            /** Email Enabled */
+            email_enabled: boolean;
+            /** Email Template Appointment Subject */
+            email_template_appointment_subject: string;
+            /** Email Template Appointment Body */
+            email_template_appointment_body: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** NotificationConfigUpdate */
+        NotificationConfigUpdate: {
+            /** Sms Enabled */
+            sms_enabled?: boolean | null;
+            /** Sms Provider */
+            sms_provider?: string | null;
+            /** Sms Api Key */
+            sms_api_key?: string | null;
+            /** Sms Sender Name */
+            sms_sender_name?: string | null;
+            /** Sms Template Appointment */
+            sms_template_appointment?: string | null;
+            /** Zalo Enabled */
+            zalo_enabled?: boolean | null;
+            /** Zalo Oa Id */
+            zalo_oa_id?: string | null;
+            /** Zalo Access Token */
+            zalo_access_token?: string | null;
+            /** Zalo Template Appointment */
+            zalo_template_appointment?: string | null;
+            /** Email Enabled */
+            email_enabled?: boolean | null;
+            /** Email Template Appointment Subject */
+            email_template_appointment_subject?: string | null;
+            /** Email Template Appointment Body */
+            email_template_appointment_body?: string | null;
+        };
         /** PasswordResetConfirmRequest */
         PasswordResetConfirmRequest: {
             /** Token */
@@ -2331,6 +3651,32 @@ export interface components {
             allergies?: string | null;
             /** Medical History */
             medical_history?: string | null;
+        };
+        /** PatientDocument */
+        PatientDocument: {
+            /** Document Type */
+            document_type: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /** Patient Id */
+            patient_id: number;
+            /** Filename */
+            filename: string;
+            /** Original Filename */
+            original_filename: string;
+            /** File Path */
+            file_path: string;
+            /** File Size */
+            file_size?: number | null;
+            /** Uploaded By */
+            uploaded_by: number;
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
         };
         /**
          * PatientLookupRequest
@@ -2597,6 +3943,57 @@ export interface components {
              */
             waiting_patients: components["schemas"]["QueuePatientBase"][];
         };
+        /** ServiceCreate */
+        ServiceCreate: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Price */
+            price: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+        };
+        /** ServiceRead */
+        ServiceRead: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Price */
+            price: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ServiceUpdate */
+        ServiceUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Price */
+            price?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
         /** StandardResponse[AppointmentCheckinLookup] */
         StandardResponse_AppointmentCheckinLookup_: {
             /** Success */
@@ -2647,11 +4044,41 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** StandardResponse[ClinicSettingsRead] */
+        StandardResponse_ClinicSettingsRead_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["ClinicSettingsRead"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
         /** StandardResponse[DashboardStats] */
         StandardResponse_DashboardStats_: {
             /** Success */
             success: boolean;
             data?: components["schemas"]["DashboardStats"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[DoctorShift] */
+        StandardResponse_DoctorShift_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["DoctorShift"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[DoctorStats] */
+        StandardResponse_DoctorStats_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["DoctorStats"] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2672,6 +4099,56 @@ export interface components {
             /** Success */
             success: boolean;
             data?: components["schemas"]["Drug"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[EquipmentAsset] */
+        StandardResponse_EquipmentAsset_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["EquipmentAsset"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[InventoryBatch] */
+        StandardResponse_InventoryBatch_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["InventoryBatch"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[InventoryItemWithStock] */
+        StandardResponse_InventoryItemWithStock_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["InventoryItemWithStock"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[InventoryItem] */
+        StandardResponse_InventoryItem_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["InventoryItem"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[InventoryStats] */
+        StandardResponse_InventoryStats_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["InventoryStats"] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2720,6 +4197,17 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** StandardResponse[List[DoctorShift]] */
+        StandardResponse_List_DoctorShift__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["DoctorShift"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
         /** StandardResponse[List[Doctor]] */
         StandardResponse_List_Doctor__: {
             /** Success */
@@ -2742,12 +4230,56 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** StandardResponse[List[EquipmentAsset]] */
+        StandardResponse_List_EquipmentAsset__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["EquipmentAsset"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[InventoryBatch]] */
+        StandardResponse_List_InventoryBatch__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["InventoryBatch"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[InventoryItemWithStock]] */
+        StandardResponse_List_InventoryItemWithStock__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["InventoryItemWithStock"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
         /** StandardResponse[List[MedicalRecord]] */
         StandardResponse_List_MedicalRecord__: {
             /** Success */
             success: boolean;
             /** Data */
             data?: components["schemas"]["MedicalRecord"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[PatientDocument]] */
+        StandardResponse_List_PatientDocument__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["PatientDocument"][] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2786,12 +4318,58 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** StandardResponse[List[ServiceRead]] */
+        StandardResponse_List_ServiceRead__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["ServiceRead"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[StockAvailabilityIssue]] */
+        StandardResponse_List_StockAvailabilityIssue__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["StockAvailabilityIssue"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[StockMovement]] */
+        StandardResponse_List_StockMovement__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["StockMovement"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
         /** StandardResponse[List[User]] */
         StandardResponse_List_User__: {
             /** Success */
             success: boolean;
             /** Data */
             data?: components["schemas"]["User"][] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[List[dict]] */
+        StandardResponse_List_dict__: {
+            /** Success */
+            success: boolean;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            }[] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2824,6 +4402,26 @@ export interface components {
             success: boolean;
             /** Data */
             data?: null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[NotificationConfigRead] */
+        StandardResponse_NotificationConfigRead_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["NotificationConfigRead"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[PatientDocument] */
+        StandardResponse_PatientDocument_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["PatientDocument"] | null;
             /** Error Code */
             error_code?: number | null;
             /** Message */
@@ -2889,6 +4487,26 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** StandardResponse[ServiceRead] */
+        StandardResponse_ServiceRead_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["ServiceRead"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[StockMovement] */
+        StandardResponse_StockMovement_: {
+            /** Success */
+            success: boolean;
+            data?: components["schemas"]["StockMovement"] | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Message */
+            message?: string | null;
+        };
         /** StandardResponse[Token] */
         StandardResponse_Token_: {
             /** Success */
@@ -2932,6 +4550,53 @@ export interface components {
             error_code?: number | null;
             /** Message */
             message?: string | null;
+        };
+        /**
+         * StockAvailabilityIssue
+         * @description Returned in 4045 error detail — one entry per item that's short.
+         */
+        StockAvailabilityIssue: {
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Requested Qty */
+            requested_qty: number;
+            /** Available Qty */
+            available_qty: number;
+        };
+        /** StockMovement */
+        StockMovement: {
+            /** Id */
+            id: number;
+            /** Item Id */
+            item_id: number;
+            /** Batch Id */
+            batch_id?: number | null;
+            /**
+             * Movement Type
+             * @enum {string}
+             */
+            movement_type: "receive" | "dispense" | "adjust" | "expire_writeoff" | "return";
+            /** Qty Change */
+            qty_change: number;
+            /** Qty After */
+            qty_after: number;
+            /** Reference Type */
+            reference_type?: string | null;
+            /** Reference Id */
+            reference_id?: number | null;
+            /** Unit Cost */
+            unit_cost?: number | null;
+            /** Performed By */
+            performed_by?: number | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * TimeSlot
@@ -2997,6 +4662,14 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * UserSelfUpdate
+         * @description Fields a user can change about themselves — never role/is_active/doctor_id.
+         */
+        UserSelfUpdate: {
+            /** Email */
+            email?: string | null;
+        };
         /** UserUpdate */
         UserUpdate: {
             /** Username */
@@ -3018,6 +4691,31 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WorkingHourDay
+         * @description One row in the 7-day working-hours array (Mon=0..Sun=6).
+         */
+        WorkingHourDay: {
+            /**
+             * Open
+             * @default true
+             */
+            open: boolean;
+            /**
+             * Start
+             * @default 07:00
+             */
+            start: string;
+            /**
+             * End
+             * @default 17:00
+             */
+            end: string;
+        };
+        /** _AppointmentStatusBody */
+        _AppointmentStatusBody: {
+            status: components["schemas"]["AppointmentStatusEnum"];
         };
     };
     responses: never;
@@ -3309,6 +5007,39 @@ export interface operations {
             };
         };
     };
+    update_current_user_auth_me_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserSelfUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_User_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_users_auth_users_get: {
         parameters: {
             query?: {
@@ -3580,6 +5311,8 @@ export interface operations {
                 user_id?: number | null;
                 action?: string | null;
                 table_name?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -3596,6 +5329,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardResponse_list_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_logs_count_auth_audit_logs_count_get: {
+        parameters: {
+            query?: {
+                user_id?: number | null;
+                action?: string | null;
+                table_name?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
                 };
             };
             /** @description Validation Error */
@@ -4395,6 +6163,174 @@ export interface operations {
             };
         };
     };
+    list_doctor_shifts_doctors__doctor_id__shifts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_DoctorShift__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_doctor_shift_doctors__doctor_id__shifts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorShiftCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_DoctorShift_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_doctor_shift_doctors__doctor_id__shifts__shift_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: number;
+                shift_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorShiftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_DoctorShift_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_doctor_shift_doctors__doctor_id__shifts__shift_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: number;
+                shift_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_doctor_stats_doctors__doctor_id__stats_get: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM */
+                month: string;
+            };
+            header?: never;
+            path: {
+                doctor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_DoctorStats_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_appointments_appointments__get: {
         parameters: {
             query?: {
@@ -4747,16 +6683,18 @@ export interface operations {
     };
     update_appointment_status_appointments__appointment_id__status_put: {
         parameters: {
-            query: {
-                new_status: components["schemas"]["AppointmentStatusEnum"];
-            };
+            query?: never;
             header?: never;
             path: {
                 appointment_id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_AppointmentStatusBody"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5128,6 +7066,119 @@ export interface operations {
             };
         };
     };
+    get_billing_stats_billing_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+        };
+    };
+    get_bill_vietqr_billing_bills__bill_id__vietqr_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bill_payment_status_billing_bills__bill_id__payment_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    email_bill_to_patient_billing_bills__bill_id__email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_stats_dashboard_stats_get: {
         parameters: {
             query?: never;
@@ -5244,6 +7295,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardResponse_list_"];
+                };
+            };
+        };
+    };
+    get_appointment_funnel_dashboard_analytics_funnel_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_list_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_revenue_by_method_dashboard_analytics_revenue_by_method_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_list_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_top_doctors_dashboard_analytics_top_doctors_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_list_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_retention_cohort_dashboard_analytics_retention_cohort_get: {
+        parameters: {
+            query?: {
+                /** @description Number of monthly cohorts to compute */
+                cohorts?: number;
+                /** @description Number of follow-up months per cohort */
+                horizon?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5597,6 +7779,48 @@ export interface operations {
             };
         };
     };
+    list_medical_records_medical_records__get: {
+        parameters: {
+            query?: {
+                skip?: number;
+                limit?: number;
+                /** @description Filter by doctor */
+                doctor_id?: number | null;
+                /** @description Filter by patient */
+                patient_id?: number | null;
+                /** @description Search diagnosis, chief complaint, or treatment plan */
+                q?: string | null;
+                /** @description visit_date >= from */
+                from?: string | null;
+                /** @description visit_date <= to */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_MedicalRecord__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_medical_record_medical_records__post: {
         parameters: {
             query?: never;
@@ -5630,6 +7854,41 @@ export interface operations {
             };
         };
     };
+    count_medical_records_medical_records_count_get: {
+        parameters: {
+            query?: {
+                doctor_id?: number | null;
+                patient_id?: number | null;
+                q?: string | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_patient_records_medical_records_patient__patient_id__get: {
         parameters: {
             query?: never;
@@ -5648,6 +7907,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardResponse_List_MedicalRecord__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_medical_record_medical_records__record_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_MedicalRecord_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_medical_record_medical_records__record_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicalRecordCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_MedicalRecord_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_medical_record_medical_records__record_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
                 };
             };
             /** @description Validation Error */
@@ -5769,6 +8125,1103 @@ export interface operations {
             header?: never;
             path: {
                 drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_patient_documents_patients__patient_id__documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_PatientDocument__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_patient_document_patients__patient_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_patient_document_patients__patient_id__documents_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_PatientDocument_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_patient_document_patients__patient_id__documents__doc_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_patient_document_patients__patient_id__documents__doc_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_clinic_settings_settings_clinic_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_ClinicSettingsRead_"];
+                };
+            };
+        };
+    };
+    update_clinic_settings_settings_clinic_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_ClinicSettingsRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_notification_config_settings_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NotificationConfigRead_"];
+                };
+            };
+        };
+    };
+    update_notification_config_settings_notifications_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NotificationConfigRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_services_services__get: {
+        parameters: {
+            query?: {
+                /** @description Search by name/description */
+                q?: string | null;
+                is_active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_ServiceRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_service_services__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_ServiceRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_service_services__service_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_ServiceRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_service_services__service_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_items_inventory_items_get: {
+        parameters: {
+            query?: {
+                /** @description medication|consumable|equipment_stock */
+                item_type?: string | null;
+                category?: string | null;
+                /** @description Search SKU or name */
+                q?: string | null;
+                low_stock_only?: boolean;
+                /** @description Items with batches expiring in ≤30 days */
+                expiring_soon_only?: boolean;
+                is_active?: boolean | null;
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_InventoryItemWithStock__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_item_inventory_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_InventoryItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_inventory_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_InventoryItemWithStock_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_inventory_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_InventoryItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    soft_delete_item_inventory_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_batches_inventory_items__item_id__batches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_InventoryBatch__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_batch_inventory_items__item_id__batches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryBatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_InventoryBatch_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_batch_inventory_batches__batch_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryBatchUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_InventoryBatch_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_batch_inventory_batches__batch_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispense_manual_inventory_items__item_id__dispense_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispenseManualRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_StockMovement__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adjust_inventory_items__item_id__adjust_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_StockMovement_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    writeoff_expired_inventory_writeoff_expired_post: {
+        parameters: {
+            query?: {
+                item_id?: number | null;
+                batch_id?: number | null;
+                /** @description Preview without committing */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_dict__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_movements_inventory_movements_get: {
+        parameters: {
+            query?: {
+                item_id?: number | null;
+                movement_type?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                user_id?: number | null;
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_StockMovement__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_movements_inventory_movements_count_get: {
+        parameters: {
+            query?: {
+                item_id?: number | null;
+                movement_type?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                user_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stats_inventory_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_InventoryStats_"];
+                };
+            };
+        };
+    };
+    get_alerts_inventory_alerts_get: {
+        parameters: {
+            query?: {
+                expiry_window_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_availability_endpoint_inventory_check_availability_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispenseLine"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_StockAvailabilityIssue__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_equipment_equipment__get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                status?: string | null;
+                /** @description Search name or serial */
+                q?: string | null;
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_List_EquipmentAsset__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_equipment_equipment__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentAssetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_EquipmentAsset_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_equipment_equipment__equipment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_EquipmentAsset_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_equipment_equipment__equipment_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentAssetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_EquipmentAsset_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_equipment_equipment__equipment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipment_id: number;
             };
             cookie?: never;
         };
