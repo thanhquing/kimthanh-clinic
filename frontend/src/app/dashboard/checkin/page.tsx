@@ -4,11 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
-import { Camera, Check, Loader2, QrCode, Search, X } from 'lucide-react'
+import { Camera, Check, Loader2, Printer, QrCode, Search, X } from 'lucide-react'
 
 import { appointmentsAPI, type AppointmentCheckinLookup } from '@/lib/api'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
+import { printWithSize } from '@/lib/print'
+import { useClinicSettings } from '@/hooks/use-settings'
+import { useLanguage } from '@/hooks/use-language'
+import QueueTicket from '@/components/print/QueueTicket'
 
 type FilterKey = 'all' | 'waiting' | 'checked_in' | 'in_progress' | 'done'
 
@@ -58,6 +62,8 @@ function initialsFor(name: string): string {
 
 export default function CheckinPage() {
   const qc = useQueryClient()
+  const { t } = useLanguage()
+  const { data: clinic } = useClinicSettings()
   const [query, setQuery] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [matches, setMatches] = useState<AppointmentCheckinLookup[]>([])
@@ -65,6 +71,26 @@ export default function CheckinPage() {
   const [isCheckingIn, setIsCheckingIn] = useState<number | null>(null)
   const [filter, setFilter] = useState<FilterKey>('all')
   const [scannerOpen, setScannerOpen] = useState(false)
+  // Selected ticket for printing; mounted hidden, revealed only during @media print.
+  const [printingTicket, setPrintingTicket] = useState<{
+    appointment: AppointmentCheckinLookup
+    queueNumber: string
+    patientName: string
+  } | null>(null)
+
+  const handlePrintTicket = useCallback((appt: AppointmentCheckinLookup) => {
+    if (!appt.queue_number) {
+      toast.error('Bệnh nhân chưa được cấp số thứ tự.')
+      return
+    }
+    setPrintingTicket({
+      appointment: appt,
+      queueNumber: appt.queue_number,
+      patientName: appt.patient_name,
+    })
+    // Defer one tick so the QueueTicket DOM mounts before the print dialog snapshots it.
+    setTimeout(() => printWithSize('ticket'), 0)
+  }, [])
 
   const today = useQuery({
     queryKey: TODAY_QUERY_KEY,
@@ -205,6 +231,8 @@ export default function CheckinPage() {
                 appt={appt}
                 isCheckingIn={isCheckingIn === appt.id}
                 onCheckIn={() => handleCheckIn(appt)}
+                onPrintTicket={() => handlePrintTicket(appt)}
+                printLabel={t('print.ticket')}
               />
             ))
           )}
@@ -300,6 +328,29 @@ export default function CheckinPage() {
           onResult={handleScanResult}
         />
       )}
+
+      {/* Print-only ticket — hidden on screen, only rendered into the print pane.
+        * Driven by the `printingTicket` state set above and `printWithSize('ticket')`. */}
+      {printingTicket && (
+        <div className="hidden print:block">
+          <QueueTicket
+            clinic={{
+              name: clinic?.name ?? 'Phòng khám Kim Thanh',
+              address: clinic?.address ?? '',
+              hotline: clinic?.hotline ?? '',
+            }}
+            ticket={{
+              number: printingTicket.queueNumber,
+              date: format(new Date(), 'dd/MM/yyyy'),
+              time: format(new Date(), 'HH:mm'),
+              counter: printingTicket.appointment.doctor_name
+                ? `BS. ${printingTicket.appointment.doctor_name}`
+                : undefined,
+            }}
+            patient={{ name: printingTicket.patientName }}
+          />
+        </div>
+      )}
     </main>
   )
 }
@@ -308,9 +359,17 @@ interface PatientResultCardProps {
   appt: AppointmentCheckinLookup
   isCheckingIn: boolean
   onCheckIn: () => void
+  onPrintTicket: () => void
+  printLabel: string
 }
 
-function PatientResultCard({ appt, isCheckingIn, onCheckIn }: PatientResultCardProps) {
+function PatientResultCard({
+  appt,
+  isCheckingIn,
+  onCheckIn,
+  onPrintTicket,
+  printLabel,
+}: PatientResultCardProps) {
   const alreadyCheckedIn = appt.check_in_time !== null || appt.status === 'in_progress' || appt.status === 'completed'
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -348,19 +407,31 @@ function PatientResultCard({ appt, isCheckingIn, onCheckIn }: PatientResultCardP
             )}
           </div>
         </div>
-        <button
-          onClick={onCheckIn}
-          disabled={isCheckingIn || alreadyCheckedIn}
-          className={cn(
-            'px-6 py-3 rounded-xl font-bold flex items-center gap-2 transition-colors',
-            alreadyCheckedIn
-              ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-              : 'bg-green-600 hover:bg-green-700 text-white disabled:opacity-60',
+        <div className="flex flex-col gap-2">
+          <button
+            onClick={onCheckIn}
+            disabled={isCheckingIn || alreadyCheckedIn}
+            className={cn(
+              'px-6 py-3 rounded-xl font-bold flex items-center gap-2 transition-colors',
+              alreadyCheckedIn
+                ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                : 'bg-green-600 hover:bg-green-700 text-white disabled:opacity-60',
+            )}
+          >
+            {isCheckingIn ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+            {alreadyCheckedIn ? 'Đã check-in' : 'Check-in'}
+          </button>
+          {appt.queue_number && (
+            <button
+              onClick={onPrintTicket}
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-300 hover:border-slate-500 text-slate-700 flex items-center justify-center gap-1.5"
+              title={printLabel}
+            >
+              <Printer className="w-3.5 h-3.5" />
+              {printLabel}
+            </button>
           )}
-        >
-          {isCheckingIn ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
-          {alreadyCheckedIn ? 'Đã check-in' : 'Check-in'}
-        </button>
+        </div>
       </div>
     </div>
   )

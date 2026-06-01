@@ -1,4 +1,5 @@
 import "./globals.css"
+import "@/styles/print.css"
 import type { Metadata, Viewport } from "next"
 import { Toaster } from "react-hot-toast"
 import { ThemeProvider } from "@/components/providers/theme-provider"

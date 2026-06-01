@@ -18,10 +18,13 @@ import {
   type BillPaymentStatus,
 } from '@/lib/api'
 import { useBill } from '@/hooks/use-bills'
+import { useClinicSettings } from '@/hooks/use-settings'
 import { qk } from '@/lib/query-keys'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
+import { printWithSize } from '@/lib/print'
+import InvoiceSheet from '@/components/print/InvoiceSheet'
 import type { Payment, PaymentCreate } from '@/types'
 
 const STATUS_BADGE_CLS: Record<string, string> = {
@@ -56,6 +59,7 @@ export default function BillDetailPage() {
   const billId = params?.id
   const qc = useQueryClient()
   const [payOpen, setPayOpen] = useState(false)
+  const { data: clinic } = useClinicSettings()
 
   // ── Queries ──────────────────────────────────────────────────────────────
   const billQ = useBill(billId)
@@ -147,18 +151,42 @@ export default function BillDetailPage() {
   const total = bill.total_amount ?? 0
   const paid = bill.paid_amount ?? 0
 
+  // ── Print props ────────────────────────────────────────────────────────────
+  // Build InvoiceSheet props from existing bill + payments data. The page-level
+  // `@media print` rules used previously have been replaced by the global
+  // `print.css` + a hidden `<InvoiceSheet>` revealed only during print.
+  const lastPayment = paymentsQ.data?.[0]
+  const printInvoiceProps = {
+    clinic: {
+      name: clinic?.name ?? 'Phòng khám Kim Thanh',
+      address: clinic?.address ?? '',
+      phone: clinic?.hotline ?? '',
+    },
+    invoice: {
+      id: bill.bill_id,
+      date: format(new Date(bill.bill_date), 'dd/MM/yyyy'),
+      items: (bill.bill_items ?? []).map((it) => ({
+        name: it.item_name,
+        unit_price: it.unit_price,
+        qty: it.quantity,
+        amount: it.total_price ?? it.unit_price * it.quantity,
+      })),
+      subtotal,
+      tax,
+      discount,
+      total,
+      method: lastPayment ? PAYMENT_METHOD_LABEL[lastPayment.payment_method] ?? lastPayment.payment_method : '—',
+      cashier: undefined,
+    },
+    patient: {
+      name: patient ? `${patient.last_name} ${patient.first_name}` : '—',
+      phone: patient?.phone ?? undefined,
+      address: patient?.address ?? undefined,
+    },
+  }
+
   return (
     <>
-      {/* Print-only stylesheet — hide chrome, expand main, kill hover/shadow. */}
-      <style jsx global>{`
-        @media print {
-          .no-print { display: none !important; }
-          aside, header, nav, .lucide { break-inside: avoid; }
-          main { padding: 0 !important; max-width: 100% !important; }
-          body { background: white !important; }
-        }
-      `}</style>
-
       <main className="p-6 space-y-5 max-w-[1200px] mx-auto print:p-0">
         <Link
           href={ROUTES.BILLING}
@@ -169,7 +197,7 @@ export default function BillDetailPage() {
         </Link>
 
         {/* ── Header ────────────────────────────────────────────────────── */}
-        <div className="flex justify-between items-center flex-wrap gap-3">
+        <div className="flex justify-between items-center flex-wrap gap-3 print:hidden">
           <div>
             <h2 className="text-xl font-bold font-mono">{bill.bill_id}</h2>
             <div className="mt-1 flex gap-2 items-center flex-wrap">
@@ -192,14 +220,14 @@ export default function BillDetailPage() {
           </div>
           <div className="flex gap-2 no-print">
             <button
-              onClick={() => window.print()}
+              onClick={() => printWithSize('a5')}
               className="px-3 py-2 bg-white border border-slate-300 hover:border-slate-400 rounded-lg text-sm font-semibold flex items-center gap-1"
             >
               <Printer className="w-4 h-4" />
               In
             </button>
             <button
-              onClick={() => window.print()}
+              onClick={() => printWithSize('a5')}
               title="In ra PDF qua hộp thoại in"
               className="px-3 py-2 bg-white border border-slate-300 hover:border-slate-400 rounded-lg text-sm font-semibold flex items-center gap-1"
             >
@@ -217,7 +245,7 @@ export default function BillDetailPage() {
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-5">
+        <div className="grid lg:grid-cols-3 gap-5 print:hidden">
           {/* ── Main column ────────────────────────────────────────────── */}
           <div className="lg:col-span-2 space-y-5">
             {/* Patient + appointment info */}
@@ -378,6 +406,11 @@ export default function BillDetailPage() {
               />
             )}
           </aside>
+        </div>
+
+        {/* Print-only invoice — revealed only inside `@media print` via Tailwind variant. */}
+        <div className="hidden print:block">
+          <InvoiceSheet {...printInvoiceProps} />
         </div>
 
         {/* ── Collect payment modal ────────────────────────────────────── */}

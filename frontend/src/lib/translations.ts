@@ -666,6 +666,13 @@ export const translations: Record<Language, Record<string, string>> = {
     'notifications.title': 'Thông báo',
     'notifications.markAllRead': 'Đọc tất cả',
     'notifications.noNotifications': 'Không có thông báo',
+
+    // Print template buttons (TASK-UI-20)
+    'print.ticket': 'In phiếu STT',
+    'print.invoice': 'In hoá đơn',
+    'print.invoicePdf': 'Xuất PDF',
+    'print.recordAndRx': 'In phiếu khám & đơn thuốc',
+    'print.rx': 'In đơn thuốc',
   },
   en: {
     // Sidebar Navigation
@@ -1329,5 +1336,12 @@ export const translations: Record<Language, Record<string, string>> = {
     'notifications.title': 'Notifications',
     'notifications.markAllRead': 'Mark all read',
     'notifications.noNotifications': 'No notifications',
+
+    // Print template buttons (TASK-UI-20)
+    'print.ticket': 'Print queue ticket',
+    'print.invoice': 'Print invoice',
+    'print.invoicePdf': 'Save as PDF',
+    'print.recordAndRx': 'Print record & prescription',
+    'print.rx': 'Print prescription',
   },
 };

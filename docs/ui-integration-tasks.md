@@ -55,10 +55,10 @@
 | TASK-UI-17 | `analytics.html` | `/dashboard/analytics` | 🟢 DONE | P2 |
 | TASK-UI-18 | `audit-logs.html` | `/dashboard/audit-logs` | 🟢 DONE | P3 |
 | TASK-UI-19 | `settings.html` | `/dashboard/settings/*` | 🟢 DONE | P2 |
-| TASK-UI-20 | `print-templates.html` | `/print/*` (hidden routes) | ⚪ N/A | P3 |
+| TASK-UI-20 | `print-templates.html` | tích hợp inline (checkin/consultation/records/billing) | 🟢 DONE | P3 |
 | TASK-UI-21 | `workflow.html` | `/workflow` (docs) | ⚪ N/A | P4 |
 
-> **Trạng thái**: tất cả P1/P2/P3 chính đã 🟢 DONE — còn lại TASK-UI-20 (print templates) và TASK-UI-21 (workflow docs) đều ⚪ N/A.
+> **Trạng thái**: tất cả P1/P2/P3 đã 🟢 DONE bao gồm TASK-UI-20 (print templates đã tích hợp inline vào check-in/consultation/records/billing). Còn lại TASK-UI-21 (workflow docs) ⚪ N/A.
 
 ---
 
@@ -421,17 +421,24 @@
 
 ---
 
-### TASK-UI-20 — Print templates [⚪ N/A]
+### TASK-UI-20 — Print templates [🟢 DONE]
+
 - **Mock**: `print-templates.html` (4 templates: Số TT / Phiếu khám / Đơn thuốc / Hoá đơn)
-- **Route**: Các route ẩn print-only — `/print/ticket/[id]`, `/print/record/[id]`, `/print/rx/[id]`, `/print/invoice/[id]`.
-- **UI scope**: Print-optimized layout với `@media print`, page-size A4/A5/80mm, footer brand.
-- **API/DB scope**: Cần `GET /tickets/{id}/print-data`, `/medical-records/{id}/print-data`, `/prescriptions/{id}/print-data`, `/billing/bills/{id}/print-data` (aggregate patient + record + prescription + clinic info).
-- **Pending**:
-  - [ ] BE: 4 endpoints aggregate.
-  - [ ] FE: 4 components React + layout không sidebar/header.
-  - [ ] FE: CSS print rules + page-size.
-  - [ ] FE: e-invoice QR cho hoá đơn (phụ thuộc TASK-UI-15).
-  - [ ] BE optional: server-side PDF gen (`weasyprint` / `wkhtmltopdf`).
+- **Route**: KHÔNG dùng `/print/*` hidden routes (user quyết định 2026-06-01). Thay vào đó, 4 templates tích hợp inline vào page caller hiện có.
+- **UI scope**: Print-optimized template render trong `<div hidden print:block>` của page caller; shared `print.css` driver page-size + `printWithSize()` helper toggle body class.
+- **API/DB scope**: KHÔNG cần BE thay đổi — toàn bộ data đã có sẵn từ endpoint detail; client-side compose với `useClinicSettings()` cho clinic info.
+- **Done**:
+  - [x] FE: `frontend/src/styles/print.css` (115 LOC) — `@page` size A4/A5/80mm theo `body.print-size-*`, `.no-print`/`.print-sheet`/`.brand`/`.ink`/`.muted`/`.rule`/`.field-line`/`.perf-top`/`.print-footer` classes match mock styles. Import từ `app/layout.tsx`.
+  - [x] FE: `frontend/src/lib/print.ts` (34 LOC) — `printWithSize(size)` thêm body class + setTimeout 50ms → `window.print()`, `afterprint` event cleanup.
+  - [x] FE: 4 component pure presentational trong `frontend/src/components/print/` — `QueueTicket.tsx` (80mm), `MedicalRecordSheet.tsx` (A5), `PrescriptionSheet.tsx` (A5, pad to 5 rows), `InvoiceSheet.tsx` (A5).
+  - [x] FE: 4 wire-ups:
+    - **Check-in** ([page.tsx](frontend/src/app/dashboard/checkin/page.tsx)): per-row nút "In phiếu STT" trên PatientResultCard, mount `QueueTicket` hidden, dùng `printWithSize('ticket')`.
+    - **Billing detail** ([id]/page.tsx): bỏ `<style jsx global>` print block cũ, "In" + "PDF" giờ call `printWithSize('a5')` render `<InvoiceSheet>` thay vì native page DOM.
+    - **Records** (modal View): bỏ visibility-hack `@media print`, mount `<MedicalRecordSheet>` + `<PrescriptionSheet>` cùng lúc, parse `prescription_notes` qua regex `^\d+\.\s*(.+?)\s*[—–-]\s*(.+)$` với whole-line fallback.
+    - **Consultation**: nút "In đơn thuốc" trong sticky action bar, gated `prescription.length > 0 && diagnosis.trim()`. RX id là `RX-DRAFT-{ts}` (draft preview, in trước khi lưu).
+  - [x] FE: `print.*` translation keys mới (vi + en mirrored) cho 5 button label; print template strings hardcode VI vì đơn in trong phòng khám luôn tiếng Việt.
+  - [x] FE: `npx tsc --noEmit` exit 0; grep raw `window.print()` còn 0 call ngoài `printWithSize()` helper.
+- **Note**: E-invoice QR (Section mock lines 393–403) **omit cố ý** — phụ thuộc tích hợp Tổng cục Thuế VN, defer. `totalWords` (số → chữ tiếng Việt) cũng skip — không có helper. `cashier` field trên Invoice show "—" vì `Payment` model chưa có cashier_id (follow-up nhẹ nếu cần). Vitals (mạch/HA/nhiệt độ/SpO₂) optional vì EHR chưa có schema vitals — render "—" placeholder khi không có. Server-side PDF (weasyprint) **out of scope** — `window.print() → Save as PDF` đủ cho phòng khám nhỏ.
 
 ---
 

@@ -5,17 +5,20 @@ import { useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
-import { Check, QrCode, Receipt, Sparkles, X } from 'lucide-react'
+import { Check, Printer, QrCode, Receipt, Sparkles, X } from 'lucide-react'
 
 import { useAuth } from '@/hooks/use-auth'
 import { useCallNext, useNoShow, useRoomDisplay } from '@/hooks/use-queue'
 import { useQueueWebSocket } from '@/hooks/use-queue-websocket'
 import { usePatientRecords } from '@/hooks/use-records'
+import { useClinicSettings } from '@/hooks/use-settings'
 import { appointmentsAPI, recordsAPI } from '@/lib/api'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { qk } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/lib/constants'
+import { printWithSize } from '@/lib/print'
+import PrescriptionSheet from '@/components/print/PrescriptionSheet'
 import type { QueuePatientBase, StockAvailabilityIssue } from '@/types'
 
 import QRCodeModal from '@/components/consultation/QRCodeModal'
@@ -108,6 +111,7 @@ export default function ConsultationPage() {
   const router = useRouter()
   const qc = useQueryClient()
   const { user, isLoading: authLoading } = useAuth()
+  const { data: clinic } = useClinicSettings()
 
   const doctorId = user?.doctor_id ? String(user.doctor_id) : null
 
@@ -258,6 +262,19 @@ export default function ConsultationPage() {
     })
   }
 
+  // Draft-print the prescription from the *current* form state. The record is
+  // not saved yet, so we use a placeholder `RX-DRAFT-{ts}` id. The typical
+  // doctor flow is to print AFTER "Hoàn tất khám" (which saves), but allowing
+  // a draft print is acceptable for a clinic workflow tool (not a regulated
+  // audit system).
+  const canPrintRx =
+    form.prescription.length > 0 && form.diagnosis.trim().length > 0 && activePatient != null
+
+  const handlePrintRx = () => {
+    if (!canPrintRx) return
+    printWithSize('a5')
+  }
+
   const createInvoice = async () => {
     if (!activePatient?.appointment_pk) return
     const ok = await saveRecord()
@@ -385,6 +402,15 @@ export default function ConsultationPage() {
                 <Receipt className="w-4 h-4" />
                 Tạo hoá đơn
               </button>
+              <button
+                onClick={handlePrintRx}
+                disabled={!canPrintRx}
+                title="In đơn thuốc theo nội dung hiện tại (chưa cần lưu hồ sơ)"
+                className="px-5 bg-white border border-slate-300 hover:border-slate-400 disabled:opacity-50 disabled:cursor-not-allowed font-semibold rounded-xl flex items-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                In đơn thuốc
+              </button>
             </div>
           )}
         </section>
@@ -476,6 +502,35 @@ export default function ConsultationPage() {
         issues={stockIssues ?? []}
         onClose={() => setStockIssues(null)}
       />
+
+      {/* Draft prescription print — see `handlePrintRx` for the rationale. */}
+      {canPrintRx && activePatient && (
+        <div className="hidden print:block">
+          <PrescriptionSheet
+            clinic={{
+              name: clinic?.name ?? 'Phòng khám Kim Thanh',
+              address: clinic?.address ?? '',
+              phone: clinic?.hotline ?? '',
+            }}
+            rx={{
+              id: `RX-DRAFT-${Date.now()}`,
+              date: format(new Date(), 'dd/MM/yyyy'),
+              items: form.prescription.map((p) => ({
+                name: p.drug_name,
+                qty: p.qty ?? '—',
+                instructions: [p.dosage, p.frequency, p.duration].filter(Boolean).join(' × '),
+              })),
+            }}
+            patient={{
+              name: activePatient.patient_name,
+              age: calcAge(activePatient.date_of_birth),
+              gender: genderLabel(activePatient.gender),
+            }}
+            diagnosis={form.diagnosis}
+            doctor={{ name: user?.username ? `BS. ${user.username}` : 'Bác sĩ' }}
+          />
+        </div>
+      )}
     </main>
   )
 }

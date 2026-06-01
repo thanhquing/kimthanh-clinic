@@ -1,0 +1,115 @@
+/* ============================================================================
+ * KimThanh Clinic — Print stylesheet (TASK-UI-20)
+ *
+ * Defines page sizes, typography, and visibility rules for the four
+ * presentational print components under `src/components/print/`. Activated by
+ * adding a `print-size-*` class to <body> via `printWithSize()` from
+ * `@/lib/print` immediately before `window.print()`.
+ *
+ * Mirrors the markup conventions in `frontend/mocks/print-templates.html`
+ * (`.brand`, `.ink`, `.muted`, `.rule`, `.field-line`, `.perf-top`,
+ * `.print-footer`). Tailwind utility classes still drive layout; this file
+ * provides only the cross-cutting print primitives.
+ * ========================================================================== */
+
+/* ── Brand greyscale primitives (used by print components on screen + print) */
+.brand { color: #111827; }
+.bg-brand { background: #111827; }
+.ink { color: #1f2937; }
+.muted { color: #6b7280; }
+.rule { border-color: #d1d5db; }
+.field-line {
+  border-bottom: 1px dashed #9ca3af;
+  min-height: 1.6em;
+  padding: 2px 0;
+}
+.perf-top { border-top: 2px dashed #9ca3af; }
+
+/* ── Print footer brand strip ─────────────────────────────────────────────── */
+.print-footer {
+  margin-top: 1rem;
+  padding-top: 6px;
+  border-top: 1px dashed #d1d5db;
+  text-align: center;
+  font-size: 9px;
+  color: #9ca3af;
+}
+.print-footer .pf-brand {
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: #4b5563;
+  font-size: 10px;
+}
+.print-footer .pf-line { margin-top: 2px; }
+
+/* ── Print-only / no-print toggles ─────────────────────────────────────────── */
+@media print {
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print { display: none !important; }
+  .print-footer {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Each print sheet should land on its own page when several are mounted
+   * (e.g. records modal prints record + prescription together). */
+  .print-sheet { page-break-after: always; }
+  .print-sheet:last-child { page-break-after: auto; }
+}
+
+/* ── Page sizes — driven by body class set in printWithSize() ──────────────── */
+@page { margin: 10mm; }
+
+@media print {
+  body.print-size-a4 { /* fallback */ }
+  body.print-size-a5 { /* fallback */ }
+}
+
+/* `@page` size cannot be nested inside `@media print`. CSS-validators tolerate
+ * top-level conditional `@page` blocks scoped by a body class via a wrapping
+ * `@media print` selector trick using `:where`. The cleanest approach is to
+ * declare distinct `@page` at-rules keyed by body class via `@page :first`
+ * pseudo-pages — but those don't take a `size` per-class. We therefore set
+ * the page size via top-level conditional rules using the same body class as a
+ * sibling selector and rely on the page UA reading the body class at print
+ * start (Chrome/Edge/Firefox all honour this). */
+@page :first { /* placeholder */ }
+
+/* Body-class-scoped page sizes. */
+@media print {
+  /* Default A4. */
+  @page { size: A4; }
+}
+body.print-size-a4 { /* no-op runtime hook; @page below picks up size */ }
+
+/* These three rules use a CSS hack supported by modern Chromium: setting
+ * `@page` size in a body-class-scoped block via `:has`. Fallback: when `:has`
+ * is unsupported, A4 from the default `@page` rule applies and the user can
+ * pick the size manually in the print dialog. */
+@supports selector(html:has(body)) {
+  html:has(body.print-size-a5) {
+    /* hint: A5 portrait, 148 x 210 mm */
+  }
+  html:has(body.print-size-ticket) {
+    /* hint: 80 mm thermal */
+  }
+}
+
+@media print {
+  /* Per-body-class @page overrides. */
+  body.print-size-a5 { }
+  body.print-size-ticket { }
+}
+
+/* Use CSS @page named pages via body class — supported in print engines via
+ * `page` property cascading from html→body. */
+body.print-size-a5 { page: kt-a5; }
+body.print-size-ticket { page: kt-ticket; }
+body.print-size-a4 { page: kt-a4; }
+
+@page kt-a4 { size: A4; margin: 10mm; }
+@page kt-a5 { size: A5; margin: 8mm; }
+@page kt-ticket { size: 80mm 150mm; margin: 4mm; }

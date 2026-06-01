@@ -19,9 +19,13 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { recordsAPI, type RecordSearchParams } from '@/lib/api'
 import { useDoctorList } from '@/hooks/use-doctors'
 import { usePatientList } from '@/hooks/use-patients'
+import { useClinicSettings } from '@/hooks/use-settings'
 import { qk } from '@/lib/query-keys'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
+import { printWithSize } from '@/lib/print'
+import MedicalRecordSheet from '@/components/print/MedicalRecordSheet'
+import PrescriptionSheet from '@/components/print/PrescriptionSheet'
 import type { MedicalRecord, RecordCreate } from '@/types/api'
 
 const PAGE_SIZE = 15
@@ -398,6 +402,16 @@ function ActionBtn({
   )
 }
 
+// Parse a single prescription-notes line of the format produced by the
+// consultation page (e.g. "1. Paracetamol 500mg — 1 viên × 3 lần/ngày × 5 ngày").
+// Falls back to using the whole line as `name` when the regex doesn't match.
+function parseRxLine(line: string): { name: string; instructions: string } {
+  const stripped = line.replace(/^\s*\d+\.\s*/, '')
+  const m = stripped.match(/^(.+?)\s*[—–-]\s*(.+)$/)
+  if (m) return { name: m[1].trim(), instructions: m[2].trim() }
+  return { name: stripped.trim(), instructions: '' }
+}
+
 function ViewRecord({
   record,
   patientName,
@@ -409,24 +423,29 @@ function ViewRecord({
   doctorName: string
   onClose: () => void
 }) {
+  const { data: clinic } = useClinicSettings()
   const rxLines = (record.prescription_notes ?? '')
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean)
 
+  // Both sheets print together as a single A5 job — the browser splits them onto
+  // separate pages because each sheet carries `print-sheet` (page-break-after).
+  const handlePrint = () => printWithSize('a5')
+
+  const clinicProps = {
+    name: clinic?.name ?? 'Phòng khám Kim Thanh',
+    address: clinic?.address ?? '',
+    phone: clinic?.hotline ?? '',
+  }
+  const rxItems = rxLines.map((line) => {
+    const parsed = parseRxLine(line)
+    return { name: parsed.name, qty: '—', instructions: parsed.instructions }
+  })
+
   return (
     <>
-      {/* Print stylesheet — only the modal dialog prints; sidebar/header are hidden. */}
-      <style jsx global>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          [role="dialog"], [role="dialog"] * { visibility: visible !important; }
-          [role="dialog"] { position: absolute !important; top: 0 !important; left: 0 !important; box-shadow: none !important; }
-          .no-print { display: none !important; }
-        }
-      `}</style>
-
-      <div className="space-y-3 text-sm">
+      <div className="space-y-3 text-sm print:hidden">
         <div className="grid grid-cols-3 gap-3 pb-3 border-b border-slate-200">
           <div>
             <div className="text-xs text-slate-500">Bệnh nhân</div>
@@ -485,14 +504,14 @@ function ViewRecord({
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 mt-6 no-print">
+      <div className="flex justify-end gap-2 mt-6 print:hidden">
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={handlePrint}
           className="px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-lg flex items-center gap-1"
         >
           <Printer className="w-4 h-4" />
-          In hồ sơ
+          {rxItems.length > 0 ? 'In phiếu khám & đơn thuốc' : 'In phiếu khám'}
         </button>
         <button
           type="button"
@@ -501,6 +520,37 @@ function ViewRecord({
         >
           Đóng
         </button>
+      </div>
+
+      {/* Print-only sheets — single A5 job renders both record + Rx, browser splits
+        * them onto separate pages via `.print-sheet { page-break-after: always }`. */}
+      <div className="hidden print:block">
+        <MedicalRecordSheet
+          clinic={{ ...clinicProps, email: undefined }}
+          record={{
+            id: `MR-${record.id}`,
+            date: fmtDate(record.visit_date),
+            chiefComplaint: record.chief_complaint ?? undefined,
+            diagnosis: record.diagnosis,
+            treatmentPlan: record.treatment_plan ?? undefined,
+            notes: record.notes ?? undefined,
+          }}
+          patient={{ name: patientName }}
+          doctor={{ name: doctorName }}
+        />
+        {rxItems.length > 0 && (
+          <PrescriptionSheet
+            clinic={clinicProps}
+            rx={{
+              id: `RX-${record.id}`,
+              date: fmtDate(record.visit_date),
+              items: rxItems,
+            }}
+            patient={{ name: patientName }}
+            diagnosis={record.diagnosis}
+            doctor={{ name: doctorName }}
+          />
+        )}
       </div>
     </>
   )
