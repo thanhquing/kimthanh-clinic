@@ -11,7 +11,7 @@ from backend import audit, models, schemas
 from backend.core import database
 from backend.core import error_codes as E
 from backend.core import responses as R
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import stock_service
 from backend.exceptions import AppError
 
@@ -86,7 +86,7 @@ async def list_items(
     is_active: Optional[bool] = Query(True),
     skip: int = 0,
     limit: int = 100,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """List inventory items with computed stock fields. Filter friendly for the tab UI."""
@@ -125,7 +125,7 @@ async def list_items(
 )
 async def get_item(
     item_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     item = db.query(models.InventoryItem).filter(models.InventoryItem.id == item_id).first()
@@ -141,7 +141,7 @@ async def get_item(
 )
 async def create_item(
     payload: schemas.InventoryItemCreate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_CREATE_ITEM)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -175,7 +175,7 @@ async def create_item(
 async def update_item(
     item_id: int,
     payload: schemas.InventoryItemUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_CREATE_ITEM)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -216,7 +216,7 @@ async def update_item(
 )
 async def soft_delete_item(
     item_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_CREATE_ITEM)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -245,7 +245,7 @@ async def soft_delete_item(
 )
 async def list_batches(
     item_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     item = db.query(models.InventoryItem).filter(models.InventoryItem.id == item_id).first()
@@ -268,7 +268,7 @@ async def list_batches(
 async def receive_batch(
     item_id: int,
     payload: schemas.InventoryBatchCreate,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_RECEIVE_STOCK)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -306,7 +306,7 @@ async def receive_batch(
 async def update_batch(
     batch_id: int,
     payload: schemas.InventoryBatchUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_CREATE_ITEM)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -340,7 +340,7 @@ async def update_batch(
 )
 async def delete_batch(
     batch_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_CREATE_ITEM)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -380,7 +380,7 @@ async def delete_batch(
 async def dispense_manual(
     item_id: int,
     payload: schemas.DispenseManualRequest,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_DISPENSE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -417,7 +417,7 @@ async def dispense_manual(
 async def adjust(
     item_id: int,
     payload: schemas.AdjustRequest,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_ADJUST_STOCK)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -453,7 +453,7 @@ async def writeoff_expired(
     item_id: Optional[int] = Query(None),
     batch_id: Optional[int] = Query(None),
     dry_run: bool = Query(False, description="Preview without committing"),
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_WRITEOFF_EXPIRED)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -494,7 +494,7 @@ async def list_movements(
     user_id: Optional[int] = Query(None),
     skip: int = 0,
     limit: int = 50,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     query = db.query(models.StockMovement)
@@ -526,7 +526,7 @@ async def count_movements(
     start_date: Optional[datetime] = Query(None),
     end_date: Optional[datetime] = Query(None),
     user_id: Optional[int] = Query(None),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     query = db.query(models.StockMovement)
@@ -548,7 +548,7 @@ async def count_movements(
     response_model=schemas.StandardResponse[schemas.InventoryStats],
 )
 async def get_stats(
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     return R.ok(stock_service.get_inventory_stats(db))
@@ -560,7 +560,7 @@ async def get_stats(
 )
 async def get_alerts(
     expiry_window_days: int = Query(30, ge=1, le=365),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Data for the "Cảnh báo" tab — low-stock items + soon-to-expire batches."""
@@ -576,7 +576,7 @@ async def get_alerts(
 )
 async def check_availability_endpoint(
     lines: List[schemas.DispenseLine] = Body(...),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.INVENTORY_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Returns shortfalls (empty list = all OK). FE consultation page can call this

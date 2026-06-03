@@ -41,6 +41,8 @@ import { qk } from '@/lib/query-keys'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
+import { Can } from '@/components/auth/Can'
+import { PERMISSIONS } from '@/lib/permissions'
 import type {
   Appointment,
   AppointmentCreate,
@@ -250,13 +252,15 @@ export default function AppointmentsPage() {
               Calendar
             </button>
           </div>
-          <button
-            onClick={() => setAddOpen(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            Lịch hẹn mới
-          </button>
+          <Can permission={PERMISSIONS.APPOINTMENTS_CREATE}>
+            <button
+              onClick={() => setAddOpen(true)}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              Lịch hẹn mới
+            </button>
+          </Can>
         </div>
       </div>
 

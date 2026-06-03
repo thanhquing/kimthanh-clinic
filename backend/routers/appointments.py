@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, func
 from backend import models, schemas
 from backend.core import database
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import error_codes as E
 from backend.core import responses as R
 from backend.exceptions import AppError
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 @router.post("/", response_model=schemas.StandardResponse[schemas.Appointment], status_code=201)
 async def create_appointment(
     appointment_data: schemas.AppointmentCreate,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_CREATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -105,7 +105,7 @@ async def get_appointments(
     status_filter: Optional[str] = Query(None, alias="status_filter"),
     start_date: Optional[datetime] = Query(None),
     end_date: Optional[datetime] = Query(None),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get appointments with optional filtering."""
@@ -129,7 +129,7 @@ async def get_appointments(
 async def get_doctor_calendar(
     doctor_id: int,
     date: date = Query(..., description="Date to get calendar for"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get doctor's calendar for a specific date."""
@@ -186,7 +186,7 @@ async def check_scheduling_conflicts(
     start_datetime: datetime,
     duration_minutes: int = 30,
     exclude_appointment_id: Optional[int] = Query(None),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Check for scheduling conflicts."""
@@ -233,7 +233,7 @@ async def check_scheduling_conflicts(
 @router.get("/reports/daily", response_model=schemas.StandardResponse[dict])
 async def get_daily_appointments_report(
     date: date = Query(..., description="Date for report"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get daily appointments report."""
@@ -299,7 +299,7 @@ def _to_checkin_lookup(appt: models.Appointment) -> schemas.AppointmentCheckinLo
 )
 async def lookup_appointments(
     q: str = Query(..., min_length=3, max_length=50, description="Phone, appointment code, queue number, or patient code"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Search today's appointments by phone, appointment code, queue number, or patient code.
@@ -338,7 +338,7 @@ async def lookup_appointments(
     response_model=schemas.StandardResponse[List[schemas.AppointmentCheckinLookup]],
 )
 async def list_today_appointments(
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Return all appointments scheduled for today, joined with patient + doctor for the check-in screen."""
@@ -366,7 +366,7 @@ async def list_today_appointments(
 async def check_in_appointment(
     appointment_id: int,
     background_tasks: BackgroundTasks,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_CHECK_IN)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -421,7 +421,7 @@ async def check_in_appointment(
 @router.get("/{appointment_id}", response_model=schemas.StandardResponse[schemas.Appointment])
 async def get_appointment(
     appointment_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get a specific appointment by ID."""
@@ -435,7 +435,7 @@ async def get_appointment(
 async def update_appointment(
     appointment_id: int,
     appointment_data: schemas.AppointmentUpdate,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_UPDATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -497,7 +497,7 @@ async def update_appointment(
 @router.delete("/{appointment_id}", response_model=schemas.StandardResponse[None])
 async def delete_appointment(
     appointment_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_DELETE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -542,7 +542,7 @@ class _AppointmentStatusBody(_BaseModel):
 async def update_appointment_status(
     appointment_id: int,
     payload: _AppointmentStatusBody,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.APPOINTMENTS_UPDATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):

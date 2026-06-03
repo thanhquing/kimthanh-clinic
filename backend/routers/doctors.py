@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, func
 from backend import models, schemas
 from backend.core import database
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import error_codes as E
 from backend.core import responses as R
 from backend.exceptions import AppError
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/doctors", tags=["Doctors"])
 @router.post("/", response_model=schemas.StandardResponse[schemas.Doctor], status_code=201)
 async def create_doctor(
     doctor_data: schemas.DoctorCreate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -55,7 +55,7 @@ async def get_doctors(
     skip: int = 0,
     limit: int = 100,
     search: Optional[str] = Query(None, description="Search by name, specialization, or license number"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get doctors with optional search."""
@@ -77,7 +77,7 @@ async def get_doctors(
 
 @router.get("/specializations", response_model=schemas.StandardResponse[List[str]])
 async def get_doctor_specializations(
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get all available doctor specializations."""
@@ -87,7 +87,7 @@ async def get_doctor_specializations(
 
 @router.get("/reports/specialization-summary", response_model=schemas.StandardResponse[dict])
 async def get_specialization_summary(
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_MANAGE)),
     db: Session = Depends(database.get_db),
 ):
     """Get summary of doctors by specialization."""
@@ -111,7 +111,7 @@ async def get_specialization_summary(
 @router.get("/by-license/{license_number}", response_model=schemas.StandardResponse[schemas.Doctor])
 async def get_doctor_by_license(
     license_number: str,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get a doctor by license number."""
@@ -124,7 +124,7 @@ async def get_doctor_by_license(
 @router.get("/{doctor_id}", response_model=schemas.StandardResponse[schemas.Doctor])
 async def get_doctor(
     doctor_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get a doctor by ID."""
@@ -138,7 +138,7 @@ async def get_doctor(
 async def update_doctor(
     doctor_id: int,
     doctor_data: schemas.DoctorUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -182,7 +182,7 @@ async def update_doctor(
 @router.delete("/{doctor_id}", response_model=schemas.StandardResponse[None])
 async def delete_doctor(
     doctor_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -221,7 +221,7 @@ async def get_doctor_appointments(
     start_date: Optional[datetime] = Query(None),
     end_date: Optional[datetime] = Query(None),
     status_filter: Optional[str] = Query(None, alias="status_filter"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get all appointments for a specific doctor."""
@@ -245,7 +245,7 @@ async def get_doctor_appointments(
 async def get_doctor_schedule(
     doctor_id: int,
     date: date = Query(..., description="Date to get schedule for"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get doctor's schedule for a specific date."""
@@ -303,7 +303,7 @@ async def get_doctor_schedule(
 )
 async def list_doctor_shifts(
     doctor_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Return all recurring weekly shifts for a doctor (ordered weekday asc, start_time asc)."""
@@ -327,7 +327,7 @@ async def list_doctor_shifts(
 async def create_doctor_shift(
     doctor_id: int,
     payload: schemas.DoctorShiftCreate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -371,7 +371,7 @@ async def update_doctor_shift(
     doctor_id: int,
     shift_id: int,
     payload: schemas.DoctorShiftUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -409,7 +409,7 @@ async def update_doctor_shift(
 async def delete_doctor_shift(
     doctor_id: int,
     shift_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -440,7 +440,7 @@ async def delete_doctor_shift(
 async def get_doctor_stats(
     doctor_id: int,
     month: str = Query(..., pattern=r"^\d{4}-\d{2}$", description="YYYY-MM"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.DOCTORS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Aggregate KPIs for a doctor over a given month (appointments / no-show rate / revenue)."""

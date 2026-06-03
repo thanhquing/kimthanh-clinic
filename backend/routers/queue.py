@@ -8,7 +8,7 @@ from datetime import datetime
 from backend import models, audit
 from backend.core.database import get_db
 from backend.core.websocket import manager
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import error_codes as E
 from backend.core import responses as R
 from backend.exceptions import AppError
@@ -90,10 +90,13 @@ def get_room_display(doctor_id: int, db: Session = Depends(get_db)):
 def call_next_patient(
     req: CallNextRequest,
     background_tasks: BackgroundTasks,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.QUEUE_CALL_NEXT)),
     db: Session = Depends(get_db),
     request: Request = None,
 ):
+    # RBAC-03: a doctor may only call next for their own room.
+    perms.assert_doctor_owns(current_user, req.doctor_id)
+
     now = datetime.now()
     start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     end_of_day = now.replace(hour=23, minute=59, second=59, microsecond=999999)
@@ -177,7 +180,7 @@ def call_next_patient(
 def mark_no_show(
     req: NoShowRequest,
     background_tasks: BackgroundTasks,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.QUEUE_MARK_NO_SHOW)),
     db: Session = Depends(get_db),
     request: Request = None,
 ):

@@ -11,7 +11,7 @@ from backend import audit, models, schemas
 from backend.core import database
 from backend.core import error_codes as E
 from backend.core import responses as R
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import uploads
 from backend.exceptions import AppError
 
@@ -29,7 +29,7 @@ def _get_patient_or_empty(db: Session, patient_id: int) -> Optional[models.Patie
 )
 async def list_patient_documents(
     patient_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENT_DOCUMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """List all documents for a patient (most recent first)."""
@@ -56,7 +56,7 @@ async def upload_patient_document(
     file: UploadFile = File(...),
     document_type: str = Form("general"),
     description: Optional[str] = Form(None),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENT_DOCUMENTS_UPLOAD)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -114,7 +114,7 @@ async def upload_patient_document(
 async def download_patient_document(
     patient_id: int,
     doc_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENT_DOCUMENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Stream the binary content of a patient document with its original filename."""
@@ -149,7 +149,7 @@ async def download_patient_document(
 async def delete_patient_document(
     patient_id: int,
     doc_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENT_DOCUMENTS_DELETE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):

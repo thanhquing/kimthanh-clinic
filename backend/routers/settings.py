@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from backend import models, schemas
-from backend.core import database, security as auth, responses as R
+from backend.core import database, responses as R
+from backend.core import permissions as perms
 from backend.core.clinic_settings import (
     get_clinic_settings,
     get_notification_config,
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 @router.get("/clinic", response_model=schemas.StandardResponse[schemas.ClinicSettingsRead])
 async def read_clinic_settings(
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.SETTINGS_VIEW_CLINIC)),
     db: Session = Depends(database.get_db),
 ):
     row = get_clinic_settings(db)
@@ -36,7 +37,7 @@ async def read_clinic_settings(
 @router.patch("/clinic", response_model=schemas.StandardResponse[schemas.ClinicSettingsRead])
 async def update_clinic_settings(
     payload: schemas.ClinicSettingsUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.SETTINGS_UPDATE_CLINIC)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -86,7 +87,7 @@ def _serialize_notification(row: models.NotificationConfig) -> schemas.Notificat
 
 @router.get("/notifications", response_model=schemas.StandardResponse[schemas.NotificationConfigRead])
 async def read_notification_config(
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.SETTINGS_VIEW_NOTIFICATIONS)),
     db: Session = Depends(database.get_db),
 ):
     row = get_notification_config(db)
@@ -96,7 +97,7 @@ async def read_notification_config(
 @router.patch("/notifications", response_model=schemas.StandardResponse[schemas.NotificationConfigRead])
 async def update_notification_config(
     payload: schemas.NotificationConfigUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.SETTINGS_UPDATE_NOTIFICATIONS)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):

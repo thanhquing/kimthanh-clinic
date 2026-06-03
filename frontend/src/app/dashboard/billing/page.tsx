@@ -24,6 +24,8 @@ import { qk } from '@/lib/query-keys'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
+import { Can } from '@/components/auth/Can'
+import { PERMISSIONS } from '@/lib/permissions'
 import type { Bill, BillCreate, BillItemCreate, PaymentCreate, PaymentStatusEnum } from '@/types'
 
 type StatusFilter = PaymentStatusEnum | 'all'
@@ -114,13 +116,15 @@ export default function BillingPage() {
           <h2 className="text-xl font-bold">Hoá đơn</h2>
           <p className="text-sm text-slate-500">Quản lý thanh toán &amp; doanh thu</p>
         </div>
-        <button
-          onClick={() => setAddOpen(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          Tạo hoá đơn
-        </button>
+        <Can permission={PERMISSIONS.BILLING_CREATE}>
+          <button
+            onClick={() => setAddOpen(true)}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Tạo hoá đơn
+          </button>
+        </Can>
       </div>
 
       {/* ── KPI cards ───────────────────────────────────────────────────── */}

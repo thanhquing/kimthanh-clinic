@@ -7,7 +7,7 @@ from sqlalchemy import or_
 
 from backend import models, schemas
 from backend.core import database
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import error_codes as E
 from backend.core import responses as R
 from backend.exceptions import AppError
@@ -22,7 +22,7 @@ async def list_drugs(
     q: Optional[str] = Query(None, max_length=100, description="Tìm theo tên hoặc generic_name"),
     skip: int = 0,
     limit: int = 50,
-    current_user: models.User = Depends(auth.get_current_active_user),
+    current_user: models.User = Depends(perms.require_permission(perms.DRUGS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Return active drugs, optionally filtered by ``q`` (matches name or generic_name)."""
@@ -39,7 +39,7 @@ async def list_drugs(
 @router.post("/", response_model=schemas.StandardResponse[schemas.Drug], status_code=201)
 async def create_drug(
     payload: schemas.DrugCreate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DRUGS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -65,7 +65,7 @@ async def create_drug(
 async def update_drug(
     drug_id: int,
     payload: schemas.DrugUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DRUGS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -91,7 +91,7 @@ async def update_drug(
 @router.delete("/{drug_id}", response_model=schemas.StandardResponse[None])
 async def delete_drug(
     drug_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.DRUGS_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):

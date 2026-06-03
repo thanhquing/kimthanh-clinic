@@ -48,6 +48,9 @@ class User(UserBase):
     doctor_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
+    # RBAC: permission keys granted by this user's role. Populated for the
+    # authenticated user (/auth/me, login); empty for other user records.
+    permissions: List[str] = []
 
     class Config:
         from_attributes = True

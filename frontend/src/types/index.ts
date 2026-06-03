@@ -18,9 +18,11 @@ export type Bill = components['schemas']['Bill']
 export type BillItem = components['schemas']['BillItem']
 export type Payment = components['schemas']['Payment']
 export type MedicalRecord = components['schemas']['MedicalRecord']
-// User: extend the generated type with doctor_id (added in TASK-UI-08, schema.d.ts regen pending).
+// User: extend the generated type with doctor_id (TASK-UI-08) and permissions
+// (RBAC-04 — permission keys granted by the user's role; schema.d.ts regen pending).
 export type User = components['schemas']['User'] & {
   doctor_id?: number | null
+  permissions?: string[]
 }
 export type DashboardStats = components['schemas']['DashboardStats']
 

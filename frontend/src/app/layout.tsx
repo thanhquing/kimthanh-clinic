@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next"
 import { Toaster } from "react-hot-toast"
 import { ThemeProvider } from "@/components/providers/theme-provider"
 import { LanguageProvider } from "@/hooks/use-language"
+import { AuthProvider } from "@/hooks/use-auth"
 import { QueryProvider } from "@/components/providers/query-provider"
 
 export const metadata: Metadata = {
@@ -38,7 +39,9 @@ export default function RootLayout({
         <QueryProvider>
           <ThemeProvider>
             <LanguageProvider>
+            <AuthProvider>
             {children}
+            </AuthProvider>
             </LanguageProvider>
             <Toaster 
               position="top-right"

@@ -10,7 +10,7 @@ from backend import audit, models, schemas
 from backend.core import database
 from backend.core import error_codes as E
 from backend.core import responses as R
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.exceptions import AppError
 
 router = APIRouter(prefix="/equipment", tags=["Equipment"])
@@ -27,7 +27,7 @@ async def list_equipment(
     q: Optional[str] = Query(None, description="Search name or serial"),
     skip: int = 0,
     limit: int = 100,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.EQUIPMENT_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     query = db.query(models.EquipmentAsset)
@@ -53,7 +53,7 @@ async def list_equipment(
 )
 async def get_equipment(
     equipment_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.EQUIPMENT_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     eq = db.query(models.EquipmentAsset).filter(models.EquipmentAsset.id == equipment_id).first()
@@ -69,7 +69,7 @@ async def get_equipment(
 )
 async def create_equipment(
     payload: schemas.EquipmentAssetCreate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.EQUIPMENT_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -110,7 +110,7 @@ async def create_equipment(
 async def update_equipment(
     equipment_id: int,
     payload: schemas.EquipmentAssetUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.EQUIPMENT_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -158,7 +158,7 @@ async def update_equipment(
 )
 async def delete_equipment(
     equipment_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.EQUIPMENT_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):

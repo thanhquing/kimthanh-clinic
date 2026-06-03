@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from backend import models, schemas
-from backend.core import database, security as auth, responses as R, error_codes as E
+from backend.core import database, responses as R, error_codes as E
+from backend.core import permissions as perms
 from backend.exceptions import AppError
 from backend import audit
 
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 async def list_services(
     q: Optional[str] = Query(None, description="Search by name/description"),
     is_active: Optional[bool] = Query(None),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.SERVICES_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """List services — staff can read; billing dropdown picks `is_active=True`."""
@@ -34,7 +35,7 @@ async def list_services(
 @router.post("/", response_model=schemas.StandardResponse[schemas.ServiceRead], status_code=201)
 async def create_service(
     payload: schemas.ServiceCreate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.SERVICES_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -50,7 +51,7 @@ async def create_service(
 async def update_service(
     service_id: int,
     payload: schemas.ServiceUpdate,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.SERVICES_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -75,7 +76,7 @@ async def update_service(
 @router.delete("/{service_id}", response_model=schemas.StandardResponse[None])
 async def delete_service(
     service_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.SERVICES_MANAGE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):

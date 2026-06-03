@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..core.config import settings
 from ..core.database import get_db
-from ..core.security import get_current_active_user
+from ..core import permissions as perms
 from ..core import responses as R
 from ..models.user import User
 from ..schemas.dashboard import DashboardStats
@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 @router.get("/stats", response_model=StandardResponse[DashboardStats])
 async def get_stats(
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.DASHBOARD_VIEW)),
     db: Session = Depends(get_db),
 ) -> StandardResponse[DashboardStats]:
     """Get dashboard statistics from the database."""
@@ -89,7 +89,7 @@ async def get_stats(
 
 @router.get("/analytics/patient-growth", response_model=StandardResponse[list])
 async def get_patient_growth(
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Monthly count of new patients for the trailing 12 months from the DB."""
@@ -106,7 +106,7 @@ async def get_patient_growth(
 
 @router.get("/analytics/revenue-trends", response_model=StandardResponse[list])
 async def get_revenue_trends(
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Monthly summed revenue for the trailing 12 months from the DB."""
@@ -123,7 +123,7 @@ async def get_revenue_trends(
 
 @router.get("/analytics/department-distribution", response_model=StandardResponse[list])
 async def get_department_distribution(
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     result = db.query(Doctor.specialization, func.count(Doctor.id)).group_by(Doctor.specialization).all()
@@ -138,7 +138,7 @@ async def get_department_distribution(
 
 @router.get("/analytics/gender-distribution", response_model=StandardResponse[list])
 async def get_gender_distribution(
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     result = db.query(Patient.gender, func.count(Patient.id)).group_by(Patient.gender).all()
@@ -153,7 +153,7 @@ async def get_gender_distribution(
 
 @router.get("/analytics/age-distribution", response_model=StandardResponse[list])
 async def get_age_distribution(
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     patients = db.query(Patient.date_of_birth).filter(Patient.date_of_birth != None).all()
@@ -206,7 +206,7 @@ def _parse_range(from_d: _Optional[date], to_d: _Optional[date]) -> tuple[dateti
 async def get_appointment_funnel(
     from_date: _Optional[date] = _Query(None, alias="from"),
     to_date: _Optional[date] = _Query(None, alias="to"),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Appointment lifecycle funnel: booked → confirmed → completed → completed+paid."""
@@ -247,7 +247,7 @@ async def get_appointment_funnel(
 async def get_revenue_by_method(
     from_date: _Optional[date] = _Query(None, alias="from"),
     to_date: _Optional[date] = _Query(None, alias="to"),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Revenue grouped by payment method (cash, card, bank_transfer, …)."""
@@ -286,7 +286,7 @@ async def get_top_doctors(
     from_date: _Optional[date] = _Query(None, alias="from"),
     to_date: _Optional[date] = _Query(None, alias="to"),
     limit: int = _Query(5, ge=1, le=20),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Top N doctors by completed appointment count in the range."""
@@ -326,7 +326,7 @@ async def get_top_doctors(
 async def get_retention_cohort(
     cohorts: int = _Query(5, ge=1, le=12, description="Number of monthly cohorts to compute"),
     horizon: int = _Query(6, ge=1, le=12, description="Number of follow-up months per cohort"),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(perms.require_permission(perms.ANALYTICS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Monthly cohort retention: for each cohort month, what % of patients returned in each

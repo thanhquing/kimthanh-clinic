@@ -14,6 +14,8 @@ import { useLanguage } from '@/hooks/use-language'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
+import { Can } from '@/components/auth/Can'
+import { PERMISSIONS } from '@/lib/permissions'
 import type { Doctor, DoctorCreate, DoctorUpdate } from '@/types/api'
 
 function fmtVND(n?: number | null): string {
@@ -95,13 +97,15 @@ export default function DoctorsPage() {
             {t('doctors.subtitleCount', { count: doctors.length, specs: specCount })}
           </p>
         </div>
-        <button
-          onClick={() => setAddOpen(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          {t('doctors.addNew')}
-        </button>
+        <Can permission={PERMISSIONS.DOCTORS_MANAGE}>
+          <button
+            onClick={() => setAddOpen(true)}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            {t('doctors.addNew')}
+          </button>
+        </Can>
       </div>
 
       {/* ── Search ─────────────────────────────────────────────────────────── */}
@@ -196,21 +200,23 @@ export default function DoctorsPage() {
                       >
                         <Monitor className="w-4 h-4" />
                       </ActionBtn>
-                      <ActionBtn
-                        title={t('doctors.actionEdit')}
-                        onClick={() => setEditing(d)}
-                        hoverCls="hover:text-amber-600"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </ActionBtn>
-                      <ActionBtn
-                        title={t('doctors.actionDisable')}
-                        onClick={() => setConfirmDel(d)}
-                        hoverCls="hover:text-rose-600"
-                        disabled={!d.is_active}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </ActionBtn>
+                      <Can permission={PERMISSIONS.DOCTORS_MANAGE}>
+                        <ActionBtn
+                          title={t('doctors.actionEdit')}
+                          onClick={() => setEditing(d)}
+                          hoverCls="hover:text-amber-600"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </ActionBtn>
+                        <ActionBtn
+                          title={t('doctors.actionDisable')}
+                          onClick={() => setConfirmDel(d)}
+                          hoverCls="hover:text-rose-600"
+                          disabled={!d.is_active}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </ActionBtn>
+                      </Can>
                     </td>
                   </tr>
                 ))}

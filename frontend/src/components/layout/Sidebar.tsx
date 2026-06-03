@@ -4,7 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
+import { usePermission } from '@/hooks/use-permission';
 import { ROUTES } from '@/lib/constants';
+import { PERMISSIONS, type PermissionKey } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -79,25 +81,33 @@ const NAV_ICONS = [
   ),
 ];
 
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ReactNode;
+  permission: PermissionKey;
+}
+
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
   const { t } = useLanguage();
+  const { can } = usePermission();
 
-  const NAV = [
-    { label: t('nav.dashboard'), href: ROUTES.DASHBOARD, icon: NAV_ICONS[0] },
-    { label: t('nav.checkin'), href: ROUTES.CHECKIN, icon: NAV_ICONS[9] },
-    { label: 'Phòng khám', href: '/dashboard/consultation', icon: NAV_ICONS[2] },
-    { label: t('nav.patients'), href: ROUTES.PATIENTS, icon: NAV_ICONS[1] },
-    { label: t('nav.doctors'), href: ROUTES.DOCTORS, icon: NAV_ICONS[2] },
-    { label: t('nav.appointments'), href: ROUTES.APPOINTMENTS, icon: NAV_ICONS[3] },
-    { label: t('nav.billing'), href: ROUTES.BILLING, icon: NAV_ICONS[4] },
-    { label: t('nav.records'), href: ROUTES.RECORDS, icon: NAV_ICONS[5] },
-    { label: t('nav.inventory'), href: ROUTES.INVENTORY, icon: NAV_ICONS[6] },
-    { label: t('nav.analytics'), href: ROUTES.ANALYTICS, icon: NAV_ICONS[7] },
-    { label: t('nav.auditLogs'), href: ROUTES.AUDIT_LOGS, icon: NAV_ICONS[10] },
-    { label: 'Cài đặt', href: ROUTES.SETTINGS, icon: NAV_ICONS[8] },
-  ];
+  const NAV: NavItem[] = [
+    { label: t('nav.dashboard'), href: ROUTES.DASHBOARD, icon: NAV_ICONS[0], permission: PERMISSIONS.DASHBOARD_VIEW },
+    { label: t('nav.checkin'), href: ROUTES.CHECKIN, icon: NAV_ICONS[9], permission: PERMISSIONS.CHECKIN_USE },
+    { label: t('nav.consultation'), href: ROUTES.CONSULTATION, icon: NAV_ICONS[2], permission: PERMISSIONS.CONSULTATION_USE },
+    { label: t('nav.patients'), href: ROUTES.PATIENTS, icon: NAV_ICONS[1], permission: PERMISSIONS.PATIENTS_VIEW },
+    { label: t('nav.doctors'), href: ROUTES.DOCTORS, icon: NAV_ICONS[2], permission: PERMISSIONS.DOCTORS_VIEW },
+    { label: t('nav.appointments'), href: ROUTES.APPOINTMENTS, icon: NAV_ICONS[3], permission: PERMISSIONS.APPOINTMENTS_VIEW },
+    { label: t('nav.billing'), href: ROUTES.BILLING, icon: NAV_ICONS[4], permission: PERMISSIONS.BILLING_VIEW },
+    { label: t('nav.records'), href: ROUTES.RECORDS, icon: NAV_ICONS[5], permission: PERMISSIONS.RECORDS_VIEW },
+    { label: t('nav.inventory'), href: ROUTES.INVENTORY, icon: NAV_ICONS[6], permission: PERMISSIONS.INVENTORY_VIEW },
+    { label: t('nav.analytics'), href: ROUTES.ANALYTICS, icon: NAV_ICONS[7], permission: PERMISSIONS.ANALYTICS_VIEW },
+    { label: t('nav.auditLogs'), href: ROUTES.AUDIT_LOGS, icon: NAV_ICONS[10], permission: PERMISSIONS.AUDIT_VIEW },
+    { label: t('nav.settings'), href: ROUTES.SETTINGS, icon: NAV_ICONS[8], permission: PERMISSIONS.SETTINGS_VIEW_CLINIC },
+  ].filter((item) => can(item.permission));
 
   return (
     <aside className={cn(

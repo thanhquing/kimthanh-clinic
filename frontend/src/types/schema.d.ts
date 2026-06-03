@@ -1173,7 +1173,7 @@ export interface paths {
         };
         /**
          * Get Revenue Report
-         * @description Get revenue report for the specified period.
+         * @description Get revenue report for the specified period (financial — admin only).
          */
         get: operations["get_revenue_report_billing_reports_revenue_get"];
         put?: never;
@@ -1740,6 +1740,12 @@ export interface paths {
         /**
          * Create Medical Record
          * @description Create a new medical record.
+         *
+         *     If ``dispensed_items`` is provided (TASK-UI-19.5 Sprint 3), the BE runs a
+         *     pre-flight stock check before saving — any shortfall raises 4045 with the
+         *     full issue list, and **no record is saved**. After the record commits
+         *     successfully, each line is dispensed via FIFO with reference back to the
+         *     record, so the ledger can be queried per-record.
          */
         post: operations["create_medical_record_medical_records__post"];
         delete?: never;
@@ -3497,6 +3503,8 @@ export interface components {
             treatment_plan?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Dispensed Items */
+            dispensed_items?: components["schemas"]["DispenseLine"][] | null;
         };
         /** NoShowRequest */
         NoShowRequest: {
@@ -4647,6 +4655,11 @@ export interface components {
             created_at: string;
             /** Updated At */
             updated_at?: string | null;
+            /**
+             * Permissions
+             * @default []
+             */
+            permissions: string[];
         };
         /** UserCreate */
         UserCreate: {

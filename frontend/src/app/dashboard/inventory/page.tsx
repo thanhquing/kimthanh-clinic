@@ -11,6 +11,8 @@ import { useEquipmentList } from '@/hooks/use-equipment'
 import { inventoryAPI } from '@/lib/api'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { useLanguage } from '@/hooks/use-language'
+import { Can } from '@/components/auth/Can'
+import { PERMISSIONS } from '@/lib/permissions'
 
 import TabMedications from './components/TabMedications'
 import TabConsumables from './components/TabConsumables'
@@ -130,16 +132,20 @@ export default function InventoryPage() {
           >
             {t('inventoryV2.action.exportMovements')}
           </Button>
-          <Button
-            variant="outline"
-            icon={<Trash2 className="w-4 h-4" />}
-            onClick={() => setWriteoffOpen(true)}
-          >
-            {t('inventoryV2.action.writeoffExpired')}
-          </Button>
-          <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setCreateOpen(true)}>
-            {t('inventoryV2.action.newItem')}
-          </Button>
+          <Can permission={PERMISSIONS.INVENTORY_WRITEOFF_EXPIRED}>
+            <Button
+              variant="outline"
+              icon={<Trash2 className="w-4 h-4" />}
+              onClick={() => setWriteoffOpen(true)}
+            >
+              {t('inventoryV2.action.writeoffExpired')}
+            </Button>
+          </Can>
+          <Can permission={PERMISSIONS.INVENTORY_CREATE_ITEM}>
+            <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setCreateOpen(true)}>
+              {t('inventoryV2.action.newItem')}
+            </Button>
+          </Can>
         </div>
       </div>
 

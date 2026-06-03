@@ -25,6 +25,8 @@ import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { printWithSize } from '@/lib/print'
 import InvoiceSheet from '@/components/print/InvoiceSheet'
+import { Can } from '@/components/auth/Can'
+import { PERMISSIONS } from '@/lib/permissions'
 import type { Payment, PaymentCreate } from '@/types'
 
 const STATUS_BADGE_CLS: Record<string, string> = {
@@ -360,12 +362,14 @@ export default function BillDetailPage() {
               <div className="flex justify-between items-center mb-3">
                 <h3 className="font-bold">Thanh toán</h3>
                 {outstanding > 0 && bill.payment_status !== 'cancelled' && (
-                  <button
-                    onClick={() => setPayOpen(true)}
-                    className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded font-semibold no-print"
-                  >
-                    + Thu
-                  </button>
+                  <Can permission={PERMISSIONS.BILLING_COLLECT_PAYMENT}>
+                    <button
+                      onClick={() => setPayOpen(true)}
+                      className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded font-semibold no-print"
+                    >
+                      + Thu
+                    </button>
+                  </Can>
                 )}
               </div>
               {paymentsQ.isLoading ? (

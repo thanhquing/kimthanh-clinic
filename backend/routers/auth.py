@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from backend import models, schemas
 from backend.core import database, security
+from backend.core import permissions as perms
 from backend.core.config import settings
 from backend.core import error_codes as E
 from backend.core.rate_limiter import check_login_rate_limit
@@ -21,6 +22,13 @@ from backend import audit
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 logger = logging.getLogger(__name__)
+
+
+def _user_with_permissions(user: models.User) -> schemas.User:
+    """Serialize a User and attach the permission keys granted by their role (RBAC-04)."""
+    data = schemas.User.model_validate(user)
+    data.permissions = perms.permissions_for_role(user.role)
+    return data
 
 FAILED_LOGIN_LIMIT = 5
 LOCKOUT_DURATION_MINUTES = 15
@@ -109,6 +117,7 @@ async def login(
                     "doctor_id": dev_doctor_id,
                     "created_at": datetime.utcnow().isoformat(),
                     "updated_at": None,
+                    "permissions": perms.permissions_for_role(form_data.username),
                 },
             })
 
@@ -160,7 +169,7 @@ async def login(
         "access_token": access_token,
         "token_type": "bearer",
         "expires_in": settings.access_token_expire_minutes * 60,
-        "user": schemas.User.model_validate(user),
+        "user": _user_with_permissions(user),
     })
 
 
@@ -194,7 +203,7 @@ async def get_current_user_info(
     current_user: models.User = Depends(security.get_current_active_user),
 ):
     """Get current user information."""
-    return R.ok(current_user)
+    return R.ok(_user_with_permissions(current_user))
 
 
 @router.put("/me", response_model=schemas.StandardResponse[schemas.User])
@@ -228,7 +237,7 @@ async def update_current_user(
 @router.post("/users", response_model=schemas.StandardResponse[schemas.User], status_code=201)
 async def create_user(
     user_data: schemas.UserCreate,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.USERS_CREATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -265,7 +274,7 @@ async def create_user(
 async def get_users(
     skip: int = 0,
     limit: int = 100,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.USERS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get all users (admin only)."""
@@ -276,7 +285,7 @@ async def get_users(
 @router.get("/users/{user_id}", response_model=schemas.StandardResponse[schemas.User])
 async def get_user(
     user_id: int,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.USERS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get user by ID (admin only)."""
@@ -290,7 +299,7 @@ async def get_user(
 async def update_user(
     user_id: int,
     user_data: schemas.UserUpdate,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.USERS_UPDATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -318,7 +327,7 @@ async def update_user(
 @router.delete("/users/{user_id}", response_model=schemas.StandardResponse[None])
 async def delete_user(
     user_id: int,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.USERS_DELETE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -346,7 +355,7 @@ async def delete_user(
 async def link_user_to_doctor(
     user_id: int,
     payload: schemas.LinkDoctorRequest,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.USERS_UPDATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -394,7 +403,7 @@ async def link_user_to_doctor(
 async def reset_user_password(
     user_id: int,
     reset_data: schemas.AdminResetPasswordRequest,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.USERS_UPDATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -447,7 +456,7 @@ async def get_audit_logs(
     end_date: Optional[datetime] = None,
     limit: int = 100,
     offset: int = 0,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.AUDIT_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get audit logs (admin only). Supports date range + action / table / user filters."""
@@ -467,7 +476,7 @@ async def get_audit_logs_count(
     table_name: Optional[str] = None,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.AUDIT_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Return total count for the same filter combination — used by FE pagination."""
@@ -489,7 +498,7 @@ async def get_audit_logs_count(
 async def get_user_activity(
     user_id: int,
     days: int = 30,
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.AUDIT_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get user activity summary (admin only)."""
@@ -500,7 +509,7 @@ async def get_user_activity(
 @router.post("/export-audit-logs", response_model=schemas.StandardResponse[dict])
 async def export_audit_logs(
     format: str = "json",
-    current_user: models.User = Depends(security.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.AUDIT_EXPORT)),
     db: Session = Depends(database.get_db),
 ):
     """Export audit logs (admin only)."""

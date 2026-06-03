@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, and_
 from backend import models, schemas
 from backend.core import database
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import error_codes as E
 from backend.core import responses as R
 from backend.exceptions import AppError
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 @router.post("/bills", response_model=schemas.StandardResponse[schemas.Bill], status_code=201)
 async def create_bill(
     bill_data: schemas.BillCreate,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_CREATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -87,7 +87,7 @@ async def get_bills(
     status_filter: Optional[str] = Query(None, alias="status_filter"),
     start_date: Optional[datetime] = Query(None),
     end_date: Optional[datetime] = Query(None),
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get bills with optional filtering."""
@@ -108,7 +108,7 @@ async def get_bills(
 @router.get("/bills/{bill_id}", response_model=schemas.StandardResponse[schemas.Bill])
 async def get_bill(
     bill_id: int,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get a specific bill by ID."""
@@ -122,7 +122,7 @@ async def get_bill(
 async def update_bill(
     bill_id: int,
     bill_data: schemas.BillUpdate,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_UPDATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -164,7 +164,7 @@ async def update_bill(
 @router.delete("/bills/{bill_id}", response_model=schemas.StandardResponse[None])
 async def delete_bill(
     bill_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_DELETE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -197,7 +197,7 @@ async def delete_bill(
 async def create_payment(
     bill_id: int,
     payment_data: schemas.PaymentCreate,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_COLLECT_PAYMENT)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -243,7 +243,7 @@ async def create_payment(
 @router.get("/bills/{bill_id}/payments", response_model=schemas.StandardResponse[List[schemas.Payment]])
 async def get_bill_payments(
     bill_id: int,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get all payments for a specific bill."""
@@ -267,7 +267,7 @@ async def get_payments(
     payment_method: Optional[str] = Query(None),
     start_date: Optional[datetime] = Query(None),
     end_date: Optional[datetime] = Query(None),
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get payments with optional filtering."""
@@ -287,10 +287,10 @@ async def get_payments(
 async def get_revenue_report(
     start_date: Optional[datetime] = Query(None),
     end_date: Optional[datetime] = Query(None),
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_REPORTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
-    """Get revenue report for the specified period."""
+    """Get revenue report for the specified period (financial — admin only)."""
     query = db.query(models.Payment)
 
     if start_date:
@@ -325,7 +325,7 @@ async def get_revenue_report(
 
 @router.get("/reports/outstanding-bills", response_model=schemas.StandardResponse[dict])
 async def get_outstanding_bills_report(
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get report of outstanding bills."""
@@ -349,7 +349,7 @@ async def get_outstanding_bills_report(
 @router.get("/reports/patient-billing/{patient_id}", response_model=schemas.StandardResponse[dict])
 async def get_patient_billing_report(
     patient_id: int,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get billing report for a specific patient."""
@@ -395,7 +395,7 @@ async def get_patient_billing_report(
 
 @router.get("/stats", response_model=schemas.StandardResponse[dict])
 async def get_billing_stats(
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Aggregate KPIs for the billing dashboard (4 cards): month revenue, outstanding total,
@@ -445,7 +445,7 @@ async def get_billing_stats(
 @router.get("/bills/{bill_id}/vietqr", response_model=schemas.StandardResponse[dict])
 async def get_bill_vietqr(
     bill_id: int,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Build a VietQR URL for the outstanding amount of a bill.
@@ -488,7 +488,7 @@ async def get_bill_vietqr(
 @router.get("/bills/{bill_id}/payment-status", response_model=schemas.StandardResponse[dict])
 async def get_bill_payment_status(
     bill_id: int,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Lightweight polling endpoint — returns just the status / paid amount / outstanding.
@@ -517,7 +517,7 @@ async def get_bill_payment_status(
 @router.post("/bills/{bill_id}/email", response_model=schemas.StandardResponse[dict])
 async def email_bill_to_patient(
     bill_id: int,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Send the bill PDF link by email.

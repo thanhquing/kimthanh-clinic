@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, func, and_
 from backend import models, schemas
 from backend.core import database
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import error_codes as E
 from backend.core import responses as R
 from backend.exceptions import AppError
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 @router.post("/", response_model=schemas.StandardResponse[schemas.Patient], status_code=201)
 async def create_patient(
     patient_data: schemas.PatientCreate,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_CREATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -52,7 +52,7 @@ async def get_patients(
     gender: Optional[str] = Query(None, description="Filter by gender"),
     min_age: Optional[int] = Query(None, description="Minimum age"),
     max_age: Optional[int] = Query(None, description="Maximum age"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get patients with optional filtering and search."""
@@ -91,7 +91,7 @@ async def advanced_patient_search(
     has_allergies: Optional[bool] = Query(None),
     skip: int = 0,
     limit: int = 50,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Advanced patient search with multiple filters."""
@@ -119,7 +119,7 @@ async def advanced_patient_search(
 
 @router.get("/stats", response_model=schemas.StandardResponse[dict])
 async def get_patient_stats(
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get KPI stats for patients list page: total, new_this_week, active, with_allergies."""
@@ -162,7 +162,7 @@ async def get_patient_stats(
 @router.get("/by-patient-id/{patient_id_str}", response_model=schemas.StandardResponse[schemas.Patient])
 async def get_patient_by_patient_id(
     patient_id_str: str,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get a patient by their patient ID string."""
@@ -175,7 +175,7 @@ async def get_patient_by_patient_id(
 @router.get("/{patient_id}", response_model=schemas.StandardResponse[schemas.Patient])
 async def get_patient(
     patient_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get a specific patient by ID."""
@@ -189,7 +189,7 @@ async def get_patient(
 async def update_patient(
     patient_id: int,
     patient_data: schemas.PatientUpdate,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_UPDATE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -221,7 +221,7 @@ async def update_patient(
 @router.delete("/{patient_id}", response_model=schemas.StandardResponse[None])
 async def delete_patient(
     patient_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_DELETE)),
     db: Session = Depends(database.get_db),
     request: Request = None,
 ):
@@ -250,7 +250,7 @@ async def delete_patient(
 @router.get("/{patient_id}/appointments", response_model=schemas.StandardResponse[List[schemas.Appointment]])
 async def get_patient_appointments(
     patient_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get all appointments for a specific patient."""
@@ -270,7 +270,7 @@ async def get_patient_appointments(
 @router.get("/{patient_id}/bills", response_model=schemas.StandardResponse[List[schemas.Bill]])
 async def get_patient_bills(
     patient_id: int,
-    current_user: models.User = Depends(auth.require_receptionist),
+    current_user: models.User = Depends(perms.require_permission(perms.BILLING_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get all bills for a specific patient."""
@@ -290,7 +290,7 @@ async def get_patient_bills(
 @router.get("/{patient_id}/summary", response_model=schemas.StandardResponse[dict])
 async def get_patient_summary(
     patient_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.PATIENTS_VIEW)),
     db: Session = Depends(database.get_db),
 ):
     """Get a comprehensive summary of a patient."""

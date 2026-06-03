@@ -12,6 +12,8 @@ import PatientForm from '@/components/forms/PatientForm'
 import { usePatientList, usePatientStats, useCreatePatient, useUpdatePatient, useDeletePatient } from '@/hooks/use-patients'
 import { useLanguage } from '@/hooks/use-language'
 import { getApiErrorMessage } from '@/lib/api-error'
+import { Can } from '@/components/auth/Can'
+import { PERMISSIONS } from '@/lib/permissions'
 import type { Patient, PatientCreate, PatientUpdate } from '@/types/api'
 
 type Gender = 'all' | 'male' | 'female'
@@ -159,10 +161,12 @@ export default function PatientsPage() {
           <h1 className="text-2xl font-bold text-gray-900">{t('patients.title')}</h1>
           <p className="text-sm text-slate-500 mt-1">{t('patients.listSubtitle')}</p>
         </div>
-        <Button onClick={() => setShowAdd(true)} className="bg-blue-600 hover:bg-blue-700 text-white gap-2">
-          <Plus className="w-4 h-4" />
-          {t('patients.addNew')}
-        </Button>
+        <Can permission={PERMISSIONS.PATIENTS_CREATE}>
+          <Button onClick={() => setShowAdd(true)} className="bg-blue-600 hover:bg-blue-700 text-white gap-2">
+            <Plus className="w-4 h-4" />
+            {t('patients.addNew')}
+          </Button>
+        </Can>
       </div>
 
       {/* KPI cards */}
@@ -279,22 +283,26 @@ export default function PatientsPage() {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditing(p)}
-                          className="w-8 h-8 grid place-items-center rounded-md text-slate-500 hover:bg-amber-50 hover:text-amber-600 transition-colors"
-                          title={t('common.edit')}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(p)}
-                          className="w-8 h-8 grid place-items-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
-                          title={t('common.delete')}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <Can permission={PERMISSIONS.PATIENTS_UPDATE}>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(p)}
+                            className="w-8 h-8 grid place-items-center rounded-md text-slate-500 hover:bg-amber-50 hover:text-amber-600 transition-colors"
+                            title={t('common.edit')}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </Can>
+                        <Can permission={PERMISSIONS.PATIENTS_DELETE}>
+                          <button
+                            type="button"
+                            onClick={() => setDeleting(p)}
+                            className="w-8 h-8 grid place-items-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
+                            title={t('common.delete')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </Can>
                       </div>
                     </td>
                   </tr>

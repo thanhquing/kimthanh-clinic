@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from backend import audit, models, schemas
 from backend.core import error_codes as E
 from backend.core import responses as R
-from backend.core import security as auth
+from backend.core import permissions as perms
 from backend.core import stock_service
 from backend.core.database import get_db
 from backend.exceptions import AppError
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 @router.post("/", response_model=schemas.StandardResponse[schemas.MedicalRecord], status_code=201)
 async def create_medical_record(
     record_data: schemas.MedicalRecordCreate,
-    current_user: models.User = Depends(auth.get_current_active_user),
+    current_user: models.User = Depends(perms.require_permission(perms.RECORDS_CREATE)),
     db: Session = Depends(get_db),
     request: Request = None,
 ):
@@ -38,6 +38,9 @@ async def create_medical_record(
 
     if not db.query(models.Doctor).filter(models.Doctor.id == record_data.doctor_id).first():
         raise AppError(E.VALIDATION, "Doctor not found")
+
+    # RBAC-03: a doctor may only create records under their own doctor_id.
+    perms.assert_doctor_owns(current_user, record_data.doctor_id)
 
     dispensed_items = record_data.dispensed_items or []
     if dispensed_items:
@@ -86,7 +89,7 @@ async def list_medical_records(
     q: Optional[str] = Query(None, description="Search diagnosis, chief complaint, or treatment plan"),
     from_date: Optional[date] = Query(None, alias="from", description="visit_date >= from"),
     to_date: Optional[date] = Query(None, alias="to", description="visit_date <= to"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.RECORDS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """List medical records with filter + pagination (newest first)."""
@@ -126,7 +129,7 @@ async def count_medical_records(
     q: Optional[str] = Query(None),
     from_date: Optional[date] = Query(None, alias="from"),
     to_date: Optional[date] = Query(None, alias="to"),
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.RECORDS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Return the total count matching the same filters as ``GET /medical-records`` — used for pagination."""
@@ -154,7 +157,7 @@ async def count_medical_records(
 @router.get("/patient/{patient_id}", response_model=schemas.StandardResponse[List[schemas.MedicalRecord]])
 async def get_patient_records(
     patient_id: int,
-    current_user: models.User = Depends(auth.get_current_active_user),
+    current_user: models.User = Depends(perms.require_permission(perms.RECORDS_VIEW)),
     db: Session = Depends(get_db),
 ):
     """Get all medical records for a specific patient."""
@@ -170,7 +173,7 @@ async def get_patient_records(
 @router.get("/{record_id}", response_model=schemas.StandardResponse[schemas.MedicalRecord])
 async def get_medical_record(
     record_id: int,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.RECORDS_VIEW)),
     db: Session = Depends(get_db),
 ):
     record = db.query(models.MedicalRecord).filter(models.MedicalRecord.id == record_id).first()
@@ -183,7 +186,7 @@ async def get_medical_record(
 async def update_medical_record(
     record_id: int,
     payload: schemas.MedicalRecordCreate,
-    current_user: models.User = Depends(auth.require_staff),
+    current_user: models.User = Depends(perms.require_permission(perms.RECORDS_UPDATE)),
     db: Session = Depends(get_db),
     request: Request = None,
 ):
@@ -212,7 +215,7 @@ async def update_medical_record(
 @router.delete("/{record_id}", response_model=schemas.StandardResponse[None])
 async def delete_medical_record(
     record_id: int,
-    current_user: models.User = Depends(auth.require_admin),
+    current_user: models.User = Depends(perms.require_permission(perms.RECORDS_DELETE)),
     db: Session = Depends(get_db),
     request: Request = None,
 ):

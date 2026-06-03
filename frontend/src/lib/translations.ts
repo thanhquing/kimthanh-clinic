@@ -17,8 +17,15 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.analytics': 'Thống kê',
     'nav.auditLogs': 'Nhật ký hệ thống',
     'nav.system': 'Hệ thống & Cài đặt',
+    'nav.consultation': 'Phòng khám',
+    'nav.settings': 'Cài đặt',
     'nav.mainNav': 'Menu chính',
     'nav.menu': 'Menu',
+
+    // Access control (RBAC)
+    'noAccess.title': 'Không có quyền truy cập',
+    'noAccess.description': 'Bạn không có quyền xem trang này. Vui lòng liên hệ quản trị viên nếu cần truy cập.',
+    'noAccess.backHome': 'Về trang chủ',
 
     // Header
     'header.profile': 'Hồ sơ',
@@ -687,8 +694,15 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.analytics': 'Analytics',
     'nav.auditLogs': 'Audit Log',
     'nav.system': 'System & Settings',
+    'nav.consultation': 'Consultation Room',
+    'nav.settings': 'Settings',
     'nav.mainNav': 'Main Navigation',
     'nav.menu': 'Menu',
+
+    // Access control (RBAC)
+    'noAccess.title': 'Access denied',
+    'noAccess.description': 'You do not have permission to view this page. Please contact your administrator if you need access.',
+    'noAccess.backHome': 'Back to home',
 
     // Header
     'header.profile': 'Profile',
