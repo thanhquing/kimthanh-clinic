@@ -24,7 +24,7 @@ This plan was reconciled against the actual FE/BE code. Corrections applied:
    `require_nurse` / `require_receptionist` exist. The §4 matrices below only listed
    `admin/doctor/staff`; the permission map in code (`backend/core/permissions.py`)
    additionally covers `nurse` and `receptionist` so they don't lose all access.
-2. **`kimthanh_owner` does not exist yet** — no role value, no `/owner` routes, no owner
+2. **`super_owner` does not exist yet** — no role value, no `/owner` routes, no owner
    UI, and the schema regex rejects it. Owner permission constants are kept future-ready
    in the map but **not enforced**, and no owner routes/pages are built in this round.
 3. **Error format follows `docs/code-convention.md` (overrides this plan).** Guards do
@@ -86,11 +86,11 @@ Recommended future clinic roles:
 
 | Role | Meaning |
 |---|---|
-| `kimthanh_owner` | Platform owner/operator. Manages clinics, subscriptions, trials, billing, support. Not a clinic staff role. |
+| `super_owner` | Platform owner/operator. Manages clinics, subscriptions, trials, billing, support. Not a clinic staff role. |
 
 Boundary:
 
-- `kimthanh_owner` should not automatically inherit clinic `admin` access.
+- `super_owner` should not automatically inherit clinic `admin` access.
 - Support access should be explicit and audited.
 
 ## 3. Permission Key Design
@@ -131,7 +131,7 @@ Action types:
 
 ### 4.1 Dashboard and Navigation
 
-| Feature/Route | Permission | admin | doctor | staff | kimthanh_owner |
+| Feature/Route | Permission | admin | doctor | staff | super_owner |
 |---|---|---:|---:|---:|---:|
 | `/dashboard` | `dashboard.view` | Yes | Yes | Yes | No |
 | `/dashboard/analytics` | `analytics.view` | Yes | Limited | No | No |
@@ -155,7 +155,7 @@ Notes:
 
 ### 4.2 Patient Permissions
 
-| Permission | admin | doctor | staff | kimthanh_owner |
+| Permission | admin | doctor | staff | super_owner |
 |---|---:|---:|---:|---:|
 | `patients.view` | Yes | Yes | Yes | No |
 | `patients.view_phi` | Yes | Yes | No/Limited | No |
@@ -173,7 +173,7 @@ Doctor limited update:
 
 ### 4.3 Appointment and Queue Permissions
 
-| Permission | admin | doctor | staff | kimthanh_owner |
+| Permission | admin | doctor | staff | super_owner |
 |---|---:|---:|---:|---:|
 | `appointments.view` | Yes | Own/Assigned | Yes | No |
 | `appointments.create` | Yes | No/Limited | Yes | No |
@@ -187,7 +187,7 @@ Doctor limited update:
 
 ### 4.4 Consultation and Medical Records
 
-| Permission | admin | doctor | staff | kimthanh_owner |
+| Permission | admin | doctor | staff | super_owner |
 |---|---:|---:|---:|---:|
 | `consultation.use` | Yes | Yes | No | No |
 | `records.view` | Yes | Yes | Limited | No |
@@ -204,7 +204,7 @@ Recommended rule:
 
 ### 4.5 Billing Permissions
 
-| Permission | admin | doctor | staff | kimthanh_owner |
+| Permission | admin | doctor | staff | super_owner |
 |---|---:|---:|---:|---:|
 | `billing.view` | Yes | Limited | Yes | No |
 | `billing.create` | Yes | No | Yes | No |
@@ -221,7 +221,7 @@ Doctor limited view:
 
 ### 4.6 Inventory, Drugs, Equipment
 
-| Permission | admin | doctor | staff | kimthanh_owner |
+| Permission | admin | doctor | staff | super_owner |
 |---|---:|---:|---:|---:|
 | `drugs.view` | Yes | Yes | Yes | No |
 | `drugs.manage` | Yes | No | No | No |
@@ -240,7 +240,7 @@ If future `pharmacist` role is added:
 
 ### 4.7 Settings, Users, Audit
 
-| Permission | admin | doctor | staff | kimthanh_owner |
+| Permission | admin | doctor | staff | super_owner |
 |---|---:|---:|---:|---:|
 | `settings.view_clinic` | Yes | Yes | Yes | No |
 | `settings.update_clinic` | Yes | No | No | No |
@@ -257,7 +257,7 @@ If future `pharmacist` role is added:
 
 ### 4.8 Platform Owner Permissions
 
-| Permission | kimthanh_owner |
+| Permission | super_owner |
 |---|---:|
 | `owner.dashboard.view` | Yes |
 | `owner.clinics.view` | Yes |
@@ -279,7 +279,7 @@ If future `pharmacist` role is added:
 - Priority: P0
 - Status: DONE (2026-06-02) — `backend/core/permissions.py` created with role
   constants, permission constants, `ROLE_PERMISSIONS` map (admin/doctor/nurse/
-  receptionist/staff + future `kimthanh_owner`), and helpers `permissions_for_role`,
+  receptionist/staff + future `super_owner`), and helpers `permissions_for_role`,
   `has_permission`, `require_permission`, `require_any_permission`,
   `require_all_permissions`.
 
@@ -351,7 +351,7 @@ Scopes:
 - Doctor can access own consultation room and own assigned appointments.
 - Doctor can create records only as linked doctor profile.
 - Staff can view patient operational details but not full PHI.
-- `kimthanh_owner` can access platform resources but not clinic PHI by default.
+- `super_owner` can access platform resources but not clinic PHI by default.
 
 Suggested helpers:
 
@@ -442,7 +442,7 @@ Test matrix:
 - admin can manage users/settings/inventory adjustments.
 - doctor can use consultation, but cannot manage users or collect payment.
 - staff can check in and collect payment, but cannot delete medical records or adjust stock.
-- kimthanh_owner can access `/owner`, but not clinic patient PHI endpoints by default.
+- super_owner can access `/owner`, but not clinic patient PHI endpoints by default.
 
 Acceptance criteria:
 
@@ -481,7 +481,7 @@ Acceptance criteria:
 - Status: DONE (2026-06-02) — `dashboard/layout.tsx` now waits for auth, redirects
   unauthenticated users to login, and renders an i18n `NoAccess` screen when
   `canViewRoute(user, pathname)` is false — blocking restricted pages on direct URL access.
-  `kimthanh_owner → /owner` redirect deferred (owner area does not exist yet).
+  `super_owner → /owner` redirect deferred (owner area does not exist yet).
   - Supporting refactor: `useAuth` was converted to a context (`AuthProvider` mounted in
     `app/layout.tsx`) so all consumers share one resolved `user` and `/auth/me` is called
     once per session, not once per consumer. This removed a false-`NoAccess` flash (the
@@ -494,7 +494,7 @@ Dashboard layout should:
 
 - wait for auth
 - redirect unauthenticated users to login
-- redirect `kimthanh_owner` to `/owner`
+- redirect `super_owner` to `/owner`
 - block pages where user lacks permission
 - show a clear no-access page instead of broken UI
 
@@ -636,7 +636,7 @@ Acceptance criteria:
 
 Do this first:
 
-- Define permission map for `admin`, `doctor`, `staff`, `kimthanh_owner`.
+- Define permission map for `admin`, `doctor`, `staff`, `super_owner`.
 - Return permissions in `/auth/me`.
 - Protect routes in FE.
 - Filter sidebar.

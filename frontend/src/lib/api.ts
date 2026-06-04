@@ -1070,3 +1070,15 @@ export const servicesAPI = {
   delete: (id: number): Promise<null> =>
     apiClient.delete(`/services/${id}`).then((res) => res.data as null),
 }
+
+// OWNER-01 — platform-owner area. Expands with OWNER-02+ (clinics, subscriptions).
+export interface OwnerDashboard {
+  owner: string
+  clinics_total: number
+  message: string
+}
+
+export const ownerAPI = {
+  getDashboard: (): Promise<OwnerDashboard> =>
+    apiClient.get<OwnerDashboard>('/owner/dashboard').then((res) => res.data as OwnerDashboard),
+}

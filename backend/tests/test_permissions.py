@@ -29,7 +29,7 @@ def test_admin_has_full_clinic_permissions():
 
 
 def test_owner_has_only_owner_permissions_no_clinic_phi():
-    owner_perms = set(perms.permissions_for_role(perms.ROLE_KIMTHANH_OWNER))
+    owner_perms = set(perms.permissions_for_role(perms.ROLE_SUPER_OWNER))
     assert owner_perms == perms._OWNER_PERMISSIONS
     assert perms.PATIENTS_VIEW_PHI not in owner_perms
     assert perms.PATIENTS_VIEW not in owner_perms
@@ -105,3 +105,22 @@ def test_doctor_cannot_act_on_other_id():
 
 def test_admin_is_not_doctor_scoped():
     perms.assert_doctor_owns(_user(perms.ROLE_ADMIN, doctor_id=None), 9)  # no raise
+
+
+# ── require_super_owner (OWNER-01 boundary) ────────────────────────────────
+
+def test_owner_passes_owner_guard():
+    assert perms.require_super_owner(_user(perms.ROLE_SUPER_OWNER)).role == perms.ROLE_SUPER_OWNER
+
+
+@pytest.mark.parametrize("role", [perms.ROLE_ADMIN, perms.ROLE_DOCTOR, perms.ROLE_STAFF])
+def test_clinic_roles_denied_owner_guard(role):
+    with pytest.raises(AppError) as exc:
+        perms.require_super_owner(_user(role))
+    assert exc.value.status_code == 403
+
+
+def test_owner_has_no_clinic_permissions():
+    # Boundary: owner cannot view patients / PHI even though they exist.
+    assert not perms.has_permission(_user(perms.ROLE_SUPER_OWNER), perms.PATIENTS_VIEW)
+    assert not perms.has_permission(_user(perms.ROLE_SUPER_OWNER), perms.PATIENTS_VIEW_PHI)

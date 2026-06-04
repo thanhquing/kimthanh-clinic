@@ -111,7 +111,7 @@ Rules:
 - Demo clinics do not get `customer_sequence_no`.
 - Internal clinics do not get `customer_sequence_no`.
 - Deleted/cancelled clinics should not free up the first-10 slot after assignment.
-- Manual override allowed only for `kimthanh_owner`, with audit log.
+- Manual override allowed only for `super_owner`, with audit log.
 
 ### 4.3 Subscription Fields
 
@@ -189,7 +189,7 @@ Acceptance criteria:
 | Day 14 | Trial ended, start grace |
 | Grace end | Read-only unless paid |
 
-## 6. `kimthanh_owner` Dashboard Requirements
+## 6. `super_owner` Dashboard Requirements
 
 The owner dashboard should make the launch policy visible.
 

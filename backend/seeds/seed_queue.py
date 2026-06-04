@@ -2,8 +2,8 @@ import sys
 import os
 from datetime import datetime, timedelta
 
-# Add backend to path so we can import modules
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+# Add repo root to path so we can import `backend.*` when run as a script
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
 from backend.core.database import SessionLocal
 from backend.models.doctor import Doctor

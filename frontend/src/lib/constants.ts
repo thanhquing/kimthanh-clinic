@@ -15,5 +15,14 @@ export const ROUTES = {
   SETTINGS: '/dashboard/settings',
   SETTINGS_PROFILE: '/dashboard/settings/profile',
   SETTINGS_CLINIC: '/dashboard/settings/clinic',
+  SETTINGS_USERS: '/dashboard/settings/users',
+  SETTINGS_NOTIFICATIONS: '/dashboard/settings/notifications',
+  SETTINGS_SERVICES: '/dashboard/settings/services',
   BOOKING: '/booking',
+  // Platform-owner area (OWNER-01+)
+  OWNER: '/owner',
+  OWNER_CLINICS: '/owner/clinics',
+  OWNER_SUBSCRIPTIONS: '/owner/subscriptions',
+  OWNER_BILLING: '/owner/billing',
+  OWNER_AUDIT_LOGS: '/owner/audit-logs',
 } as const

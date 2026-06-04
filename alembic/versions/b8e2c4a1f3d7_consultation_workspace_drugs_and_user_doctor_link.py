@@ -8,7 +8,7 @@ Supports TASK-UI-08 (Consultation / Phòng khám). Two changes:
 
 1. ``drugs`` table — backing store for the prescription autocomplete used by
    the new consultation EHR form. Seeded separately by
-   ``backend/seed_drugs.py``.
+   ``backend/seeds/seed_drugs.py``.
 2. ``users.doctor_id`` — nullable FK from User → Doctor so the consultation
    page can derive ``doctorId`` from the logged-in user instead of the
    previous hardcoded ``"1"``. NULL for non-doctor roles.

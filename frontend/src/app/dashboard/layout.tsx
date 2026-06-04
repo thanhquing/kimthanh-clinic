@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/use-auth';
 import { useLanguage } from '@/hooks/use-language';
-import { canViewRoute } from '@/lib/permissions';
+import { canViewRoute, isPlatformOwner } from '@/lib/permissions';
 import { ROUTES } from '@/lib/constants';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
@@ -23,10 +23,14 @@ export default function DashboardLayout({
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (isLoading) return;
+    if (!isAuthenticated) {
       router.replace(ROUTES.LOGIN);
+    } else if (isPlatformOwner(user)) {
+      // Platform owner has no clinic dashboard — send them to their area (OWNER-01).
+      router.replace(ROUTES.OWNER);
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [isAuthenticated, isLoading, user, router]);
 
   if (isLoading) {
     return (
@@ -39,7 +43,8 @@ export default function DashboardLayout({
     );
   }
 
-  if (!isAuthenticated) {
+  // Not authenticated, or owner being redirected to /owner — render nothing.
+  if (!isAuthenticated || isPlatformOwner(user)) {
     return null;
   }
 

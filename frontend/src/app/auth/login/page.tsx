@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useLanguage } from '@/hooks/use-language';
 import { useTurnstile } from '@/hooks/use-turnstile';
 import { ROUTES } from '@/lib/constants';
+import { isPlatformOwner } from '@/lib/permissions';
 import { authAPI } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Input } from '@/components/ui/input';
@@ -76,11 +77,12 @@ export default function LoginPage() {
   const handleLogin = loginForm.handleSubmit(async (data) => {
     if (cooldown > 0) return;
     try {
-      await login(data.username, data.password, turnstileToken ?? undefined);
+      const res = await login(data.username, data.password, turnstileToken ?? undefined);
       setFailCount(0);
       resetTurnstile();
       toast.success(t('login.welcome'));
-      router.replace(ROUTES.DASHBOARD);
+      // Platform owner lands on /owner, not the clinic dashboard (OWNER-01).
+      router.replace(isPlatformOwner(res.user) ? ROUTES.OWNER : ROUTES.DASHBOARD);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, t('login.failed')));
       localStorage.removeItem('access_token');

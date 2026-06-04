@@ -14,6 +14,7 @@ import {
 } from '@/hooks/use-settings'
 import { getApiErrorMessage } from '@/lib/api-error'
 import type { Service } from '@/lib/api'
+import { ROLES } from '@/lib/permissions'
 
 function formatVND(amount: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(amount)
@@ -21,7 +22,7 @@ function formatVND(amount: number) {
 
 export default function ServicesSettingsPage() {
   const { user } = useAuth()
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = user?.role === ROLES.ADMIN
 
   const { data: services = [], isPending } = useServices()
   const [showAdd, setShowAdd] = useState(false)

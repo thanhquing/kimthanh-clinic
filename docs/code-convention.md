@@ -92,8 +92,17 @@ backend/
 │   └── queue.py
 ├── exceptions.py            # Custom exception hierarchy
 ├── audit.py                 # AuditLogger class + query helpers
-└── seed_queue.py            # Dev seed script for queue testing
+└── seeds/                   # Dev seed scripts (run as `python -m backend.seeds.<name>`)
+    ├── __init__.py
+    ├── seed_accounts.py     # 4 role accounts (admin/doctor/staff/super_owner)
+    ├── seed_queue.py        # queue testing
+    ├── seed_drugs.py        # drugs catalog
+    └── seed_inventory.py    # inventory items
 ```
+
+**Seed/migration placement:** one-off DB seed scripts live under `backend/seeds/`
+(run as modules). Schema migrations live under `alembic/versions/`. Do not scatter
+`seed_*.py` at the `backend/` root.
 
 > Previous revisions of this doc referenced `backend/middleware.py`, `backend/logger.py`, and `backend/backup.py` as legacy modules. They have all been removed (see TASK-AS-031).
 

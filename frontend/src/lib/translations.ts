@@ -27,6 +27,14 @@ export const translations: Record<Language, Record<string, string>> = {
     'noAccess.description': 'Bạn không có quyền xem trang này. Vui lòng liên hệ quản trị viên nếu cần truy cập.',
     'noAccess.backHome': 'Về trang chủ',
 
+    // Role labels
+    'role.admin': 'Quản trị',
+    'role.doctor': 'Bác sĩ',
+    'role.nurse': 'Điều dưỡng',
+    'role.receptionist': 'Lễ tân',
+    'role.staff': 'Nhân viên',
+    'role.super_owner': 'Chủ nền tảng',
+
     // Header
     'header.profile': 'Hồ sơ',
     'header.settings': 'Cài đặt',
@@ -703,6 +711,14 @@ export const translations: Record<Language, Record<string, string>> = {
     'noAccess.title': 'Access denied',
     'noAccess.description': 'You do not have permission to view this page. Please contact your administrator if you need access.',
     'noAccess.backHome': 'Back to home',
+
+    // Role labels
+    'role.admin': 'Admin',
+    'role.doctor': 'Doctor',
+    'role.nurse': 'Nurse',
+    'role.receptionist': 'Receptionist',
+    'role.staff': 'Staff',
+    'role.super_owner': 'Platform Owner',
 
     // Header
     'header.profile': 'Profile',

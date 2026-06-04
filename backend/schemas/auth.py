@@ -8,7 +8,7 @@ import re
 class UserBase(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
     email: EmailStr
-    role: str = Field(..., pattern="^(admin|doctor|nurse|receptionist|staff)$")
+    role: str = Field(..., pattern="^(admin|doctor|nurse|receptionist|staff|super_owner)$")
 
 
 class UserCreate(UserBase):
@@ -31,7 +31,7 @@ class UserUpdate(BaseModel):
     username: Optional[str] = Field(None, min_length=3, max_length=50)
     email: Optional[EmailStr] = None
     role: Optional[str] = Field(
-        None, pattern="^(admin|doctor|nurse|receptionist|staff)$"
+        None, pattern="^(admin|doctor|nurse|receptionist|staff|super_owner)$"
     )
     is_active: Optional[bool] = None
     doctor_id: Optional[int] = None

@@ -179,7 +179,7 @@
 - **UI scope**: 3/5+2/5 layout. LEFT: current patient + 4 tabs (Triệu chứng / Tiền sử-Dị ứng / EHR gần đây / Tạo hồ sơ mới) + form EHR + sticky bottom. RIGHT: waiting queue + Share TV.
 - **API/DB scope**: `GET /admin/queue/room-display`, `POST /admin/queue/call-next`, `POST /medical-records` (đã có). Mới: bảng `drugs` + `GET /drugs?q=` autocomplete; `users.doctor_id` FK + `POST /auth/users/{id}/link-doctor`; ICD-10 static JSON.
 - **Done**:
-  - [x] BE: model `Drug` + bảng `drugs` + migration `b8e2c4a1f3d7` (idempotent); router `/drugs` (GET search, POST/PUT/DELETE admin); seed `backend/seed_drugs.py` 22 thuốc VN phổ biến (Paracetamol, Amoxicillin, Bromhexin, Metformin, …).
+  - [x] BE: model `Drug` + bảng `drugs` + migration `b8e2c4a1f3d7` (idempotent); router `/drugs` (GET search, POST/PUT/DELETE admin); seed `backend/seeds/seed_drugs.py` 22 thuốc VN phổ biến (Paracetamol, Amoxicillin, Bromhexin, Metformin, …).
   - [x] BE: thêm `users.doctor_id` (nullable FK → `doctors.id`) cùng migration trên; `models.User.doctor` relationship; schema `User` lộ `doctor_id`; admin endpoint `POST /auth/users/{id}/link-doctor` (validate doctor tồn tại, đảm bảo 1-1 mapping, audit).
   - [x] BE: mở rộng `QueuePatientBase` (`appointment_pk`, `patient_pk`) để FE có thể tạo medical record + invoice mà không cần lookup riêng. `routers/queue.py` populate cả 2 trường.
   - [x] FE: rewrite `src/app/dashboard/consultation/page.tsx` — bỏ `doctorId='1'`, lấy từ `useAuth().user.doctor_id`; guard "Tài khoản chưa được gắn với bác sĩ" cho doctor chưa link.

@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { useAuth } from '@/hooks/use-auth'
 import { useNotificationConfig, useUpdateNotificationConfig } from '@/hooks/use-settings'
+import { ROLES } from '@/lib/permissions'
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -25,7 +26,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
 
 export default function NotificationsSettingsPage() {
   const { user } = useAuth()
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = user?.role === ROLES.ADMIN
   const { data, isPending, isError } = useNotificationConfig(isAdmin)
   const updateMut = useUpdateNotificationConfig()
 

@@ -21,6 +21,7 @@ import { qk } from '@/lib/query-keys'
 import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import type { AuditLog } from '@/types'
+import { ROLES } from '@/lib/permissions'
 
 const PAGE_SIZE = 25
 
@@ -88,7 +89,7 @@ export default function AuditLogsPage() {
   const [page, setPage] = useState(1)
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
 
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = user?.role === ROLES.ADMIN
 
   // Build query params shared between list + count.
   const filterParams = useMemo(() => {

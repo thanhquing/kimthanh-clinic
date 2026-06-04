@@ -9,6 +9,7 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { useAuth } from '@/hooks/use-auth'
 import { useClinicSettings, useUpdateClinicSettings } from '@/hooks/use-settings'
 import type { WorkingHourDay } from '@/lib/api'
+import { ROLES } from '@/lib/permissions'
 
 const DAYS_VN = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
 
@@ -25,7 +26,7 @@ function normalizeWorkingHours(arr: WorkingHourDay[] | undefined): WorkingHourDa
 
 export default function ClinicSettingsPage() {
   const { user } = useAuth()
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = user?.role === ROLES.ADMIN
   const { data, isPending } = useClinicSettings()
   const updateMut = useUpdateClinicSettings()
 

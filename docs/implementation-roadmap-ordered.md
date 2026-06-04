@@ -59,7 +59,7 @@ Done when:
 Do:
 
 - Add backend permission constants/map.
-- Define permissions for `admin`, `doctor`, `staff`, `kimthanh_owner`.
+- Define permissions for `admin`, `doctor`, `staff`, `super_owner`.
 - Keep future roles like `receptionist`, `pharmacist`, `nurse` documented but not necessarily exposed.
 
 Done when:
@@ -104,7 +104,7 @@ Done when:
 Do:
 
 - Protect dashboard routes.
-- Redirect `kimthanh_owner` to `/owner`.
+- Redirect `super_owner` to `/owner`.
 - Hide sidebar entries without permission.
 
 Done when:
@@ -136,7 +136,7 @@ Done when:
 
 Goal: support multiple clinic customers safely.
 
-### 1.1 OWNER-01 - Add `kimthanh_owner` Role
+### 1.1 OWNER-01 - Add `super_owner` Role
 
 - Source: `kimthanh-owner-management.md`
 - Priority: P0
@@ -146,11 +146,11 @@ Do:
 
 - Add platform role.
 - Add `/owner` route shell.
-- Ensure `kimthanh_owner` is not clinic `admin`.
+- Ensure `super_owner` is not clinic `admin`.
 
 Done when:
 
-- `kimthanh_owner` logs in and lands on `/owner`.
+- `super_owner` logs in and lands on `/owner`.
 - Clinic roles cannot access `/owner`.
 
 ### 1.2 Multi-Tenancy Schema and Isolation
@@ -655,7 +655,7 @@ If time is short, do only this path first:
 1. RBAC code audit.
 2. Permission map + `/auth/me.permissions`.
 3. FE route guard/sidebar filtering.
-4. `kimthanh_owner` role and `/owner` shell.
+4. `super_owner` role and `/owner` shell.
 5. `clinics` table and tenant isolation.
 6. Create clinic + create clinic admin account.
 7. Clinic branding/logo/basic config.

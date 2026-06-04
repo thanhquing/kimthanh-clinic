@@ -1,6 +1,6 @@
 # KimThanh Owner Management - SaaS Operator Role and Tasks
 
-Purpose: define the `kimthanh_owner` role for the system owner/operator who demos, onboards, configures, bills, monitors, and supports many customer clinics running on KimThanh Clinic.
+Purpose: define the `super_owner` role for the system owner/operator who demos, onboards, configures, bills, monitors, and supports many customer clinics running on KimThanh Clinic.
 
 Related docs:
 
@@ -10,7 +10,7 @@ Related docs:
 
 ## 1. Role Definition
 
-`kimthanh_owner` is not a clinic staff role. It is the platform owner role.
+`super_owner` is not a clinic staff role. It is the platform owner role.
 
 Clinic roles:
 
@@ -20,17 +20,17 @@ Clinic roles:
 
 Platform role:
 
-- `kimthanh_owner`: KimThanh system operator who manages customer clinics, subscriptions, demos, deployment, billing, support, and platform health.
+- `super_owner`: KimThanh system operator who manages customer clinics, subscriptions, demos, deployment, billing, support, and platform health.
 
 Important boundary:
 
-- `kimthanh_owner` may manage tenant configuration and subscription state.
-- `kimthanh_owner` should not casually browse patient medical data across clinics.
+- `super_owner` may manage tenant configuration and subscription state.
+- `super_owner` should not casually browse patient medical data across clinics.
 - If support access to PHI is required, it should be temporary, logged, reason-based, and ideally approved by the clinic owner.
 
 ## 2. Core Permissions
 
-| Capability | `kimthanh_owner` access | Notes |
+| Capability | `super_owner` access | Notes |
 |---|---|---|
 | Create customer clinic | Yes | Add clinic tenant, owner account, default plan, trial dates. |
 | Configure clinic branding | Yes | Logo, name, address, hotline, theme, booking URL, queue prefix. |
@@ -109,7 +109,7 @@ Examples:
 
 ### 3.4 Onboarding and Demo Management
 
-For sales/demo, `kimthanh_owner` should create a clinic quickly.
+For sales/demo, `super_owner` should create a clinic quickly.
 
 Useful flows:
 
@@ -206,7 +206,7 @@ Suggested tables:
 | `clinics` | One row per customer clinic/tenant. |
 | `clinic_branding` | Logo, theme, public name, queue prefix, booking slug, custom domain. |
 | `clinic_users` | Many-to-many user membership once multi-tenancy is implemented. |
-| `platform_users` or `users.role = kimthanh_owner` | Platform operators. MVP can reuse `users.role`; long-term should separate platform identity from tenant users. |
+| `platform_users` or `users.role = super_owner` | Platform operators. MVP can reuse `users.role`; long-term should separate platform identity from tenant users. |
 | `subscription_plans` | Plan definitions and limits. |
 | `subscriptions` | Active subscription for a clinic. |
 | `platform_invoices` | SaaS invoices charged by KimThanh to the clinic. Do not confuse with clinic patient bills. |
@@ -222,7 +222,7 @@ Naming note:
 - Keep `bills` for clinic invoices charged to patients.
 - This avoids confusion between KimThanh collecting subscription fees and clinics collecting patient fees.
 
-## 5. UI IA for `kimthanh_owner`
+## 5. UI IA for `super_owner`
 
 Recommended route namespace:
 
@@ -290,10 +290,17 @@ Actions:
 
 ## 6. Task Backlog
 
-### OWNER-01 - Add `kimthanh_owner` Role
+### OWNER-01 - Add `super_owner` Role
 
 - Priority: P0
-- Status: TODO
+- Status: DONE (2026-06-02, verified on docker dev) — BE: role validation accepts
+  `super_owner` (`schemas/auth.py`), `perms.require_super_owner` guard, minimal
+  `routers/owner.py` (`GET /owner/dashboard`) registered in `main.py`, boundary tests
+  in `tests/test_permissions.py`. FE: owner perm keys + `isPlatformOwner` + `ROUTES.OWNER`
+  (`lib/permissions.ts`/`constants.ts`), login + dashboard layout redirect owner → `/owner`,
+  `/owner` shell (`app/owner/layout.tsx` guard + `page.tsx` + nav), `ownerAPI`, role labels.
+  Verified: owner → `/owner/dashboard` 200 & `/patients` 403; staff → `/owner/dashboard` 403.
+  Multi-tenancy / clinic registry is OWNER-02+ (Phase 1.2+).
 
 Description:
 
@@ -301,22 +308,22 @@ Add platform-owner role support without breaking current clinic roles.
 
 FE:
 
-- Add `kimthanh_owner` to role labels.
+- Add `super_owner` to role labels.
 - Hide normal clinic dashboard routes if the user is platform owner.
-- Redirect `kimthanh_owner` after login to `/owner`.
+- Redirect `super_owner` after login to `/owner`.
 - Add owner sidebar/navigation.
 
 BE:
 
-- Extend allowed role validation to include `kimthanh_owner`.
-- Add `require_kimthanh_owner` dependency.
-- Ensure `kimthanh_owner` is not treated as clinic `admin`.
+- Extend allowed role validation to include `super_owner`.
+- Add `require_super_owner` dependency.
+- Ensure `super_owner` is not treated as clinic `admin`.
 - Add tests for permission boundaries.
 
 Acceptance criteria:
 
-- `kimthanh_owner` can access `/owner`.
-- `kimthanh_owner` cannot accidentally mutate patient/clinic clinical data unless through explicit support flow.
+- `super_owner` can access `/owner`.
+- `super_owner` cannot accidentally mutate patient/clinic clinical data unless through explicit support flow.
 - Clinic `admin`, `doctor`, and `staff` cannot access `/owner`.
 
 ### OWNER-02 - Clinic Registry and Creation Flow
@@ -840,7 +847,7 @@ Acceptance criteria:
 
 ## 8. Suggested Implementation Order
 
-1. OWNER-01 - Add `kimthanh_owner` role.
+1. OWNER-01 - Add `super_owner` role.
 2. OWNER-02 - Clinic registry and creation flow.
 3. OWNER-03 - Clinic admin account provisioning.
 4. OWNER-04 - Subscription plan management.
@@ -853,18 +860,18 @@ Acceptance criteria:
 
 Minimum demo-ready scope:
 
-- `kimthanh_owner` can log in.
-- `kimthanh_owner` sees `/owner`.
-- `kimthanh_owner` can create a clinic customer with logo/basic config.
-- `kimthanh_owner` can assign plan, billing cycle, due date.
-- `kimthanh_owner` can see due-soon/past-due clinics.
-- `kimthanh_owner` can manually mark a subscription invoice as paid.
+- `super_owner` can log in.
+- `super_owner` sees `/owner`.
+- `super_owner` can create a clinic customer with logo/basic config.
+- `super_owner` can assign plan, billing cycle, due date.
+- `super_owner` can see due-soon/past-due clinics.
+- `super_owner` can manually mark a subscription invoice as paid.
 
 ## 9. Open Decisions
 
 | Decision | Options | Recommendation |
 |---|---|---|
-| Identity model | Reuse `users.role = kimthanh_owner` or separate `platform_users` | MVP reuse `users`; long-term separate platform identity. |
+| Identity model | Reuse `users.role = super_owner` or separate `platform_users` | MVP reuse `users`; long-term separate platform identity. |
 | Multi-tenancy | Add `clinic_id` to all business tables or separate DB per clinic | For Cloud SaaS MVP, add `clinic_id` with strict tenant filters/RLS. |
 | Billing automation | Manual bank transfer, Casso, VNPay recurring | Start manual + Casso webhook; add VNPay later. |
 | Suspension policy | Hard suspend or read-only grace | Use grace + read-only before hard suspension. |

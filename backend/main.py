@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from backend.routers import (
     patients, doctors, appointments, billing, auth, dashboard,
     public_booking, queue, medical_records, drugs, patient_documents,
-    settings as settings_router, services, inventory, equipment,
+    settings as settings_router, services, inventory, equipment, owner,
 )
 from backend.core.config import settings, _is_dev_key
 from backend.core.error_codes import VALIDATION, AUTH_TOKEN_INVALID, PERM_DENIED, SERVER_ERROR
@@ -239,5 +239,6 @@ app.include_router(settings_router.router)
 app.include_router(services.router)
 app.include_router(inventory.router)
 app.include_router(equipment.router)
+app.include_router(owner.router)
 
 

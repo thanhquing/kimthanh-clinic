@@ -12,20 +12,23 @@ import { useAuth } from '@/hooks/use-auth'
 import { authAPI } from '@/lib/api'
 import { getApiErrorMessage } from '@/lib/api-error'
 import type { User as GeneratedUser } from '@/types/api'
+import { ROLES } from '@/lib/permissions'
 
-const ROLES: { value: string; label: string }[] = [
-  { value: 'admin', label: 'Admin' },
-  { value: 'doctor', label: 'Bác sĩ' },
-  { value: 'nurse', label: 'Y tá' },
-  { value: 'receptionist', label: 'Lễ tân' },
-  { value: 'staff', label: 'Nhân viên' },
+// Clinic-role options for the user-create/edit dropdown (super_owner is a platform
+// role, not created from clinic user management). Values reference the central ROLES.
+const ROLE_OPTIONS: { value: string; label: string }[] = [
+  { value: ROLES.ADMIN, label: 'Admin' },
+  { value: ROLES.DOCTOR, label: 'Bác sĩ' },
+  { value: ROLES.NURSE, label: 'Y tá' },
+  { value: ROLES.RECEPTIONIST, label: 'Lễ tân' },
+  { value: ROLES.STAFF, label: 'Nhân viên' },
 ]
 
-const ROLE_LABEL: Record<string, string> = Object.fromEntries(ROLES.map((r) => [r.value, r.label]))
+const ROLE_LABEL: Record<string, string> = Object.fromEntries(ROLE_OPTIONS.map((r) => [r.value, r.label]))
 
 export default function UsersSettingsPage() {
   const { user: me } = useAuth()
-  const isAdmin = me?.role === 'admin'
+  const isAdmin = me?.role === ROLES.ADMIN
   const qc = useQueryClient()
 
   const { data: users = [], isPending } = useQuery<GeneratedUser[]>({
@@ -155,7 +158,7 @@ function AddUserModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
         <label className="block">
           <span className="text-xs text-slate-500">Role</span>
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
-            {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
         </label>
         <div className="flex justify-end gap-2 pt-2">
@@ -195,7 +198,7 @@ function EditUserModal({ user, onClose, onSaved }: { user: GeneratedUser | null;
         <label className="block">
           <span className="text-xs text-slate-500">Role</span>
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
-            {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2 cursor-pointer">

@@ -10,6 +10,18 @@
 import type { User } from '@/types'
 import { ROUTES } from '@/lib/constants'
 
+/** Canonical role values — single source of truth, kept in sync with backend ROLE_* . */
+export const ROLES = {
+  ADMIN: 'admin',
+  DOCTOR: 'doctor',
+  NURSE: 'nurse',
+  RECEPTIONIST: 'receptionist',
+  STAFF: 'staff',
+  SUPER_OWNER: 'super_owner',
+} as const
+
+export type Role = (typeof ROLES)[keyof typeof ROLES]
+
 /** Canonical permission keys — keep in sync with backend/core/permissions.py. */
 export const PERMISSIONS = {
   // Dashboard / navigation
@@ -85,6 +97,15 @@ export const PERMISSIONS = {
   USERS_DELETE: 'users.delete',
   AUDIT_VIEW: 'audit.view',
   AUDIT_EXPORT: 'audit.export',
+
+  // Platform owner (OWNER-01 — future-ready; owner.* never granted to clinic roles)
+  OWNER_DASHBOARD_VIEW: 'owner.dashboard.view',
+  OWNER_CLINICS_VIEW: 'owner.clinics.view',
+  OWNER_CLINICS_CREATE: 'owner.clinics.create',
+  OWNER_CLINICS_UPDATE: 'owner.clinics.update',
+  OWNER_SUBSCRIPTIONS_MANAGE: 'owner.subscriptions.manage',
+  OWNER_INVOICES_MANAGE: 'owner.invoices.manage',
+  OWNER_AUDIT_VIEW: 'owner.audit.view',
 } as const
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
@@ -112,10 +133,22 @@ export const ROUTE_PERMISSIONS: Record<string, PermissionKey> = {
   // write-only sub-pages (users, clinic, notifications, services) are gated
   // more tightly below.
   [ROUTES.SETTINGS]: PERMISSIONS.SETTINGS_VIEW_CLINIC,
-  '/dashboard/settings/users': PERMISSIONS.USERS_VIEW,
-  '/dashboard/settings/clinic': PERMISSIONS.SETTINGS_UPDATE_CLINIC,
-  '/dashboard/settings/notifications': PERMISSIONS.SETTINGS_VIEW_NOTIFICATIONS,
-  '/dashboard/settings/services': PERMISSIONS.SERVICES_MANAGE,
+  [ROUTES.SETTINGS_USERS]: PERMISSIONS.USERS_VIEW,
+  [ROUTES.SETTINGS_CLINIC]: PERMISSIONS.SETTINGS_UPDATE_CLINIC,
+  [ROUTES.SETTINGS_NOTIFICATIONS]: PERMISSIONS.SETTINGS_VIEW_NOTIFICATIONS,
+  [ROUTES.SETTINGS_SERVICES]: PERMISSIONS.SERVICES_MANAGE,
+
+  // Platform-owner area (OWNER-01+) — owner.* keys never granted to clinic roles.
+  [ROUTES.OWNER]: PERMISSIONS.OWNER_DASHBOARD_VIEW,
+  [ROUTES.OWNER_CLINICS]: PERMISSIONS.OWNER_CLINICS_VIEW,
+  [ROUTES.OWNER_SUBSCRIPTIONS]: PERMISSIONS.OWNER_SUBSCRIPTIONS_MANAGE,
+  [ROUTES.OWNER_BILLING]: PERMISSIONS.OWNER_INVOICES_MANAGE,
+  [ROUTES.OWNER_AUDIT_LOGS]: PERMISSIONS.OWNER_AUDIT_VIEW,
+}
+
+/** True if the user is the platform owner (OWNER-01) — used to route them to /owner. */
+export function isPlatformOwner(user: User | null | undefined): boolean {
+  return user?.role === ROLES.SUPER_OWNER
 }
 
 function permissionList(user: User | null | undefined): string[] {

@@ -41,7 +41,7 @@ ROLE_STAFF = "staff"
 # Platform role — not a clinic staff role. Future-ready: no DB role value or
 # routes exist yet (the User schema regex still rejects it). Kept here so the
 # owner permission map is defined when owner functionality is built.
-ROLE_KIMTHANH_OWNER = "kimthanh_owner"
+ROLE_SUPER_OWNER = "super_owner"
 
 # ── Permission constants ─────────────────────────────────────────────────────
 # Dashboard / navigation
@@ -118,7 +118,7 @@ USERS_DELETE = "users.delete"
 AUDIT_VIEW = "audit.view"
 AUDIT_EXPORT = "audit.export"
 
-# Platform owner (future-ready — see ROLE_KIMTHANH_OWNER)
+# Platform owner (future-ready — see ROLE_SUPER_OWNER)
 OWNER_DASHBOARD_VIEW = "owner.dashboard.view"
 OWNER_CLINICS_VIEW = "owner.clinics.view"
 OWNER_CLINICS_CREATE = "owner.clinics.create"
@@ -242,7 +242,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     },
 
     # Platform owner: only owner.* permissions; no clinic PHI by default.
-    ROLE_KIMTHANH_OWNER: set(_OWNER_PERMISSIONS),
+    ROLE_SUPER_OWNER: set(_OWNER_PERMISSIONS),
 }
 
 
@@ -300,6 +300,25 @@ def require_any_permission(permissions: list[str]) -> Callable[..., models.User]
         return current_user
 
     return checker
+
+
+def require_super_owner(
+    current_user: models.User = Depends(security.get_current_active_user),
+) -> models.User:
+    """Allow only the platform owner (OWNER-01). Used to guard ``/owner/*`` routes.
+
+    A clinic ``admin`` is NOT the platform owner — the role map gives admin no
+    ``owner.*`` permissions and the owner no clinic permissions (boundary in §2.2).
+    """
+    if settings.test_mode and current_user is None:
+        return security._make_mock_user(role=ROLE_SUPER_OWNER)
+    if current_user.role != ROLE_SUPER_OWNER:
+        raise AppError(
+            E.PERM_DENIED,
+            "Platform owner access required",
+            http_status=403,
+        )
+    return current_user
 
 
 def assert_doctor_owns(current_user: models.User, doctor_id: int | None) -> None:
